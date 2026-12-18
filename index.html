@@ -194,7 +194,7 @@ button:active{opacity:.75}
       <div class="tag-selected" id="jrSelectedTags"></div>
       <div id="jrTagGroups"></div>
       <div class="filter-actions"><button id="clearFilters">清空筛选条件</button></div>
-      <div class="filter-hint">标签来自 JavRanking 片库探索；只显示片库里有作品的标签，选中的标签要同时满足。原片库全部归入「精选集」，新加入的高分片归入「JavRanking高分」。</div>
+      <div class="filter-hint">标签来自 JavRanking 片库探索；只显示片库里有作品的标签，选中的标签要同时满足。合集里原片库归入「精选集」，JAVDB TOP250 按年份分成「2024年JAVDB TOP250」等，另有总榜。</div>
     </div>
     <div class="btn-random-row" style="display:flex;gap:8px;margin-bottom:12px">
       <button id="randomPickBtn" class="btn-random" style="flex:1">🎯 手气不错：从当前结果随机抽一部</button>
@@ -506,8 +506,23 @@ function itemTagList(it){
 }
 let selectedTags=new Set();
 let selectedCollections=new Set();
-function collectionOf(it){return it.collection||'精选集'}
-function collectionList(){const set=new Set();LIBRARY.forEach(it=>set.add(collectionOf(it)));return [...set]}
+function collectionsOf(it){
+  if(Array.isArray(it.collections)&&it.collections.length)return it.collections;
+  if(it.collection)return [it.collection];
+  return ['精选集'];
+}
+function collectionSortKey(c){
+  if(c==='精选集')return [0,0];
+  if(c==='JavRanking前250')return [1,0];
+  const m=c.match(/^(\d{4})年JAVDB TOP250$/);
+  if(m)return [2,-Number(m[1])];
+  if(c==='JAVDB总榜')return [3,0];
+  return [4,0];
+}
+function collectionList(){
+  const set=new Set();LIBRARY.forEach(it=>collectionsOf(it).forEach(c=>set.add(c)));
+  return [...set].sort((a,b)=>{const ka=collectionSortKey(a),kb=collectionSortKey(b);return ka[0]-kb[0]||ka[1]-kb[1]||a.localeCompare(b)});
+}
 let _tagCountsCache=null;
 function invalidateTagCache(){_tagCountsCache=null;}
 function tagCounts(){
@@ -525,7 +540,7 @@ function renderTagChips(){
   // 合集组（精选集 / JavRanking高分 等）
   const cols=collectionList();
   if(cols.length){
-    const colCount={};LIBRARY.forEach(it=>{const c=collectionOf(it);colCount[c]=(colCount[c]||0)+1});
+    const colCount={};LIBRARY.forEach(it=>collectionsOf(it).forEach(c=>{colCount[c]=(colCount[c]||0)+1}));
     const group=document.createElement('div');group.className='tag-group';
     const title=document.createElement('div');title.className='tag-group-title';title.textContent='合集';group.appendChild(title);
     const chips=document.createElement('div');chips.className='tag-chips';
@@ -560,7 +575,7 @@ function renderTagChips(){
     sel.style.display=(selectedTags.size||selectedCollections.size)?'flex':'none';
   }
 }
-function tagMatches(it){for(const t of selectedTags){if(!itemHasTag(it,t))return false}for(const c of selectedCollections){if(collectionOf(it)!==c)return false}return true}
+function tagMatches(it){for(const t of selectedTags){if(!itemHasTag(it,t))return false}for(const c of selectedCollections){if(!collectionsOf(it).includes(c))return false}return true}
 function getFilteredLibrary(){
   const search=document.getElementById('librarySearch').value.trim().toLowerCase();
   const actress=document.getElementById('filterActress').value;
