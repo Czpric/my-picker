@@ -294,11 +294,13 @@ async function undoLast(){
   alert('已撤销：'+action.label);
 }
 async function initLibrary(){
-  let base=FALLBACK_DATA;
+  let base=[];
+  const dataFiles=['./data.json','./data-javranking.json','./data-javdb.json'];
   try{
-    const res=await fetch('./data.json',{cache:'no-store'});
-    if(res.ok){const json=await res.json();if(Array.isArray(json))base=json}
+    const results=await Promise.all(dataFiles.map(f=>fetch(f,{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[])));
+    results.forEach(json=>{if(Array.isArray(json))base=base.concat(json)});
   }catch(e){console.log('使用备用数据')}
+  if(!base.length)base=FALLBACK_DATA;
   LIBRARY=mergeByCode(base,getCustom());
   invalidateTagCache();
   updateCount();renderLibrary();updateUndoButton();

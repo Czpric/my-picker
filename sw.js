@@ -1,5 +1,5 @@
-const CACHE = 'av-picker-v8';
-const ASSETS = ['./index.html', './manifest.json', './data.json'];
+const CACHE = 'av-picker-v9';
+const ASSETS = ['./index.html', './manifest.json', './data.json', './data-javranking.json', './data-javdb.json'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
