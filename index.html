@@ -87,6 +87,15 @@ h1{text-align:center;font-size:1.4rem;margin-bottom:4px;background:linear-gradie
 .filter-actions{display:flex;gap:8px;margin-top:9px}
 .filter-actions button{flex:1;padding:9px;border:1px solid #393946;border-radius:8px;background:#292934;color:white;font-size:.8rem}
 .filter-hint{font-size:.72rem;color:var(--muted);margin-top:8px;line-height:1.5}
+.tag-title{font-size:.72rem;color:var(--muted);margin:10px 0 6px}
+.tag-group{margin-bottom:8px}
+.tag-group-title{font-size:.68rem;color:var(--muted);margin-bottom:5px}
+.tag-chips{display:flex;flex-wrap:wrap;gap:6px}
+.tag-chip{padding:5px 10px;border-radius:14px;border:1px solid #3a3a4a;background:#1e1e28;color:#cfcfdc;font-size:.74rem;cursor:pointer;line-height:1.2;white-space:nowrap}
+.tag-chip .n{color:#7b7b95;font-size:.66rem;margin-left:4px}
+.tag-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tag-chip.on .n{color:#ffe1e8}
+.tag-clear{font-size:.72rem;color:var(--accent);background:none;border:none;cursor:pointer;margin-left:auto;text-decoration:underline}
 .library-stats{display:flex;gap:8px;margin-bottom:14px}
 .stat-card{flex:1;background:var(--card);border-radius:10px;padding:12px 5px;text-align:center}
 .stat-number{font-size:1.2rem;font-weight:800;color:var(--accent)}
@@ -184,6 +193,9 @@ button:active{opacity:.75}
         <input id="filterFace" placeholder="按脸型筛选">
         <input id="filterClothing" placeholder="按服装/分类筛选">
       </div>
+      <div class="tag-title">按标签筛选（可多选，点击选中/取消）</div>
+      <div class="tag-group"><div class="tag-group-title">脸型气质</div><div class="tag-chips" id="faceTags"></div></div>
+      <div class="tag-group"><div class="tag-group-title">服装造型</div><div class="tag-chips" id="clothTags"></div></div>
       <div class="filter-actions"><button id="clearFilters">清空筛选条件</button></div>
       <div class="filter-hint">可同时设置多个条件；文字筛选支持部分匹配，例如输入“甜美”或“OL”。</div>
     </div>
@@ -220,9 +232,9 @@ const KEY_UNDO='av_undo_stack_v1';
 const KEY_SEEN='av_draw_seen_v1';
 const KEY_NOREPEAT='av_no_repeat';
 const KEY_EQUAL='av_equal_mode';
-const KEY_COOLDOWN='av_cooldown_until';
+const KEY_COOLDOWN='av_item_cooldown';
 const KEY_WATCH='av_watch_stats';
-const COOLDOWN_MS=5*60*1000;
+const COOLDOWN_MS=5*60*1000; // 同一部作品抽到后，这么久之内不会再抽到
 const ROLL_MS=1100;
 let LIBRARY=[...FALLBACK_DATA],filter='all',editingCode=null;
 let history=safeParse(localStorage.getItem(KEY_HISTORY),[]);
@@ -297,43 +309,54 @@ function getPool(){
 }
 function pruneSeen(){seenCodes=seenCodes.filter(c=>LIBRARY.some(x=>x.code===c));}
 function saveSeen(){localStorage.setItem(KEY_SEEN,JSON.stringify(seenCodes));}
+function updateCount(){
+  const now=Date.now();
+  const all=getPool(),avail=getDrawPool().filter(x=>cooldownLeftOf(x.code)<=0);
+  const cool=all.filter(x=>cooldownLeftOf(x.code)>0).length;
+  const extras=[];
+  if(noRepeat){const seen=all.length-avail.length;if(seen>0)extras.push(`已抽过 ${seen} 部`)}
+  if(cool>0)extras.push(`冷却中 ${cool} 部`);
+  document.getElementById('poolCount').textContent=(extras.length?`当前池子：${avail.length} 部（${extras.join('、')}）`:`当前池子：${avail.length} 部`)+` / 全部 ${LIBRARY.length} 部`;
+  const resetBtn=document.getElementById('resetSeenBtn');if(resetBtn)resetBtn.style.display=seenCodes.length?'':'none';
+  updateStats();
+}
+function getCooldowns(){
+  try{const o=JSON.parse(localStorage.getItem(KEY_COOLDOWN)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}
+}
+function saveCooldowns(o){localStorage.setItem(KEY_COOLDOWN,JSON.stringify(o))}
+function cooldownLeftOf(code){const u=Number(getCooldowns()[code]||0);return Math.max(0,u-Date.now())}
+function setItemCooldown(code){const o=getCooldowns();o[code]=Date.now()+COOLDOWN_MS;saveCooldowns(o)}
+function pruneCooldowns(){
+  const o=getCooldowns(),now=Date.now();let ch=false;
+  for(const k of Object.keys(o)){if(!(o[k]>now)||!LIBRARY.some(x=>x.code===k)){delete o[k];ch=true}}
+  if(ch)saveCooldowns(o);
+}
+function refreshCooldown(){
+  const btn=document.getElementById('drawBtn'),again=document.getElementById('againBtn');
+  if(rolling){btn.disabled=true;btn.textContent='抽选中…';again.disabled=true;again.textContent='再抽一次';return}
+  btn.disabled=false;btn.textContent='立即开抽';again.disabled=false;again.textContent='再抽一次';
+}
+setInterval(()=>{if(!rolling)updateCount()},1000);
 function getDrawPool(){
   const pool=getPool();
   return noRepeat?pool.filter(x=>!seenCodes.includes(x.code)):pool;
 }
-function updateCount(){
-  const all=getPool(),avail=getDrawPool();
-  document.getElementById('poolCount').textContent=noRepeat&&avail.length<all.length
-    ? `当前池子：${avail.length} 部（已抽过 ${all.length-avail.length} 部） / 全部 ${LIBRARY.length} 部`
-    : `当前池子：${all.length} / 全部 ${LIBRARY.length} 部`;
-  document.getElementById('resetSeenBtn').style.display=seenCodes.length?'':'none';
-  updateStats();
-}
-function fmtLeft(ms){const t=Math.ceil(ms/1000),m=Math.floor(t/60),x=t%60;return m?`${m}分${String(x).padStart(2,'0')}秒`:`${x}秒`}
-function cooldownLeft(){const u=Number(localStorage.getItem(KEY_COOLDOWN)||0);return Math.max(0,u-Date.now())}
-function setCooldown(){localStorage.setItem(KEY_COOLDOWN,String(Date.now()+COOLDOWN_MS))}
-function refreshCooldown(){
-  const btn=document.getElementById('drawBtn'),again=document.getElementById('againBtn');
-  const left=rolling?0:cooldownLeft();
-  if(left>0){
-    btn.disabled=true;btn.textContent=`冷却中（${fmtLeft(left)}）`;
-    again.disabled=true;again.textContent=`冷却中（${fmtLeft(left)}）`;
-  }else{
-    btn.disabled=rolling;btn.textContent=rolling?'抽选中…':'立即开抽';
-    again.disabled=rolling;again.textContent='再抽一次';
-  }
-}
-setInterval(refreshCooldown,500);
 function draw(){
   if(rolling)return;
-  if(cooldownLeft()>0){refreshCooldown();return}
-  let pool=getDrawPool();
+  const now=Date.now();
+  let pool=getDrawPool().filter(x=>cooldownLeftOf(x.code)<=0);
   if(!pool.length){
     const base=getPool();
     if(!base.length)return alert('当前筛选下没有可抽的作品');
-    if(!confirm(`当前筛选下 ${base.length} 部都抽过了，要重置已抽记录重新开始吗？`))return;
-    resetSeen();pool=base;
+    if(noRepeat){
+      const avail=getDrawPool().length;
+      if(avail>0)return alert(`当前池子里的 ${avail} 部都还在冷却中（抽到后 ${COOLDOWN_MS/60000} 分钟内不会重复抽到），请稍后再抽。`);
+      if(!confirm(`当前筛选下 ${base.length} 部都抽过了，要重置已抽记录重新开始吗？`))return;
+      resetSeen();pool=base.filter(x=>cooldownLeftOf(x.code)<=0);
+    }
   }
+  if(!pool.length)pool=getPool(); // 关闭不重复且全部冷却时，也在冷却内随机
+  if(!pool.length)return alert('当前筛选下没有可抽的作品');
   // 等概率：每个候选作品权重相同；否则保持 S=3 / A=2 / 其他=1
   const weighted=[];
   pool.forEach(item=>{const w=equalMode?1:(item.rank==='S'?3:item.rank==='A'?2:1);for(let i=0;i<w;i++)weighted.push(item)});
@@ -348,7 +371,7 @@ function draw(){
     hintEl.textContent='抽中了！';
     markSeen(item.code);
     show(item);pushHistory(item);
-    rolling=false;setCooldown();refreshCooldown();
+    rolling=false;setItemCooldown(item.code);refreshCooldown();
     setTimeout(()=>{box.classList.remove('show')},1200);
   },ROLL_MS);
 }
@@ -441,6 +464,25 @@ function populateActressFilter(){
   names.forEach(name=>select.add(new Option(name,name)));
   if(names.includes(current))select.value=current;
 }
+function parseFaceTags(face){const m=String(face||'').match(/（(.*?)）/);return m?m[1].split('/').map(x=>x.trim()).filter(Boolean):[]}
+function parseClothTags(cloth){
+  return [...new Set(String(cloth||'').split(/[、,，]/).map(x=>x.trim()).filter(Boolean).flatMap(t=>/^OL\//.test(t)?[t,'OL']:[t]))];
+}
+function collectTags(){
+  const f={},c={};
+  LIBRARY.forEach(x=>{parseFaceTags(x.face).forEach(t=>f[t]=(f[t]||0)+1);parseClothTags(x.clothing).forEach(t=>c[t]=(c[t]||0)+1)});
+  return {face:Object.keys(f).sort((a,b)=>f[b]-f[a]),cloth:Object.keys(c).sort((a,b)=>c[b]-c[a])};
+}
+let selectedFaceTags=new Set(),selectedClothTags=new Set();
+function renderTagChips(){
+  const {face,cloth}=collectTags();
+  const draw=(id,tags,sel)=>{
+    const box=document.getElementById(id);if(!box)return;box.replaceChildren();
+    tags.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='tag-chip'+(sel.has(t)?' on':'');b.textContent=t;const n=document.createElement('span');n.className='n';n.textContent=sel.has(t)?'×':'';b.appendChild(n);
+      b.onclick=()=>{if(sel.has(t))sel.delete(t);else sel.add(t);renderTagChips();renderLibrary()};box.appendChild(b)});
+  };
+  draw('faceTags',face,selectedFaceTags);draw('clothTags',cloth,selectedClothTags);
+}
 function getFilteredLibrary(){
   const search=document.getElementById('librarySearch').value.trim().toLowerCase();
   const actress=document.getElementById('filterActress').value;
@@ -454,7 +496,10 @@ function getFilteredLibrary(){
     const matchRank=!rank||item.rank===rank;
     const matchFace=!face||String(item.face||'').toLowerCase().includes(face);
     const matchClothing=!clothing||String(item.clothing||'').toLowerCase().includes(clothing);
-    return matchSearch&&matchActress&&matchRank&&matchFace&&matchClothing;
+    const ft=parseFaceTags(item.face),ct=parseClothTags(item.clothing);
+    const matchFTags=[...selectedFaceTags].every(t=>ft.includes(t));
+    const matchCTags=[...selectedClothTags].every(t=>ct.includes(t));
+    return matchSearch&&matchActress&&matchRank&&matchFace&&matchClothing&&matchFTags&&matchCTags;
   });
 }
 function renderLibrary(){
@@ -463,7 +508,7 @@ function renderLibrary(){
   if(sort==='code')items.sort((a,b)=>normalize(a.code).localeCompare(normalize(b.code)));
   if(sort==='actress')items.sort((a,b)=>(a.actress||'').localeCompare(b.actress||''));
   if(sort==='rank'){const order={S:1,A:2,B:3,C:4};items.sort((a,b)=>(order[a.rank]||5)-(order[b.rank]||5))}
-  updateStats();populateActressFilter();
+  updateStats();populateActressFilter();renderTagChips();
   document.getElementById('filterResultCount').textContent=`匹配 ${items.length} / ${LIBRARY.length}`;
   list.replaceChildren();
   if(!items.length){const empty=document.createElement('div');empty.className='empty-library';empty.textContent=LIBRARY.length?'没有找到符合条件的作品':'片库还是空的，点击上方添加番号';list.appendChild(empty);return}
@@ -561,6 +606,7 @@ document.getElementById('clearFilters').onclick=()=>{
   document.getElementById('filterRank').value='';
   document.getElementById('filterFace').value='';
   document.getElementById('filterClothing').value='';
+  selectedFaceTags.clear();selectedClothTags.clear();
   renderLibrary();
 };
 document.getElementById('undoBtn').onclick=undoLast;
@@ -580,7 +626,7 @@ document.getElementById('noRepeat').addEventListener('change',e=>{noRepeat=e.tar
 document.getElementById('resetSeenBtn').addEventListener('click',()=>{if(confirm('重置后所有作品都会重新进入抽取池，确定吗？'))resetSeen()});
 document.getElementById('clearHistoryBtn').addEventListener('click',()=>{if(!confirm('确定清空全部抽取历史？'))return;history=[];localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-initLibrary().then(()=>{pruneSeen();updateCount();});renderHistory();renderWatchStats();updateUndoButton();refreshCooldown();
+initLibrary().then(()=>{pruneSeen();pruneCooldowns();updateCount();});renderHistory();renderWatchStats();updateUndoButton();refreshCooldown();
 </script>
 </body>
 </html>
