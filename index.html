@@ -54,6 +54,27 @@ h1{text-align:center;font-size:1.4rem;margin-bottom:4px;background:linear-gradie
 .draw-toolbar label{font-size:.78rem;color:var(--muted);white-space:nowrap;cursor:pointer}
 .draw-toolbar .pool-actions{display:flex;align-items:center;gap:10px}
 .reset-btn{background:none;border:1px solid #333;color:var(--muted);border-radius:8px;padding:4px 10px;font-size:.75rem;cursor:pointer}
+.roll{background:var(--card);border:1px dashed #2f2f3d;border-radius:14px;padding:22px 16px;margin-bottom:14px;text-align:center;display:none}
+.roll.show{display:block}
+.roll-code{font-size:1.6rem;font-weight:800;letter-spacing:.5px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:rollPulse .16s infinite alternate}
+.roll-hint{font-size:.78rem;color:var(--muted);margin-top:6px}
+@keyframes rollPulse{from{opacity:.45;filter:blur(.6px)}to{opacity:1;filter:none}}
+.draw-btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;filter:grayscale(.3)}
+.history-item .h-view{color:var(--accent);text-decoration:none;cursor:pointer;background:none;border:none;font:inherit;padding:0}
+.history-item .h-view:hover{text-decoration:underline}
+.history-item .h-view.checked{color:var(--muted)}
+.watch-title{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px}
+.watch-title h3{font-size:.9rem;color:var(--muted)}
+.watch-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.watch-card{background:var(--card);border-radius:10px;padding:12px 8px;text-align:center}
+.watch-number{font-size:1.15rem;font-weight:800;color:var(--accent)}
+.watch-label{font-size:.72rem;color:var(--muted);margin-top:4px}
+.watch-empty{grid-column:1/-1;color:#666;font-size:.82rem;text-align:center;padding:14px 6px}
+.watch-bar{height:10px;background:#23232e;border-radius:6px;overflow:hidden;margin:6px 0 10px}
+.watch-bar>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:6px}
+.watch-list{display:flex;flex-direction:column;gap:5px;font-size:.82rem}
+.watch-row{display:flex;justify-content:space-between;gap:10px;background:var(--card);padding:8px 10px;border-radius:8px}
+.watch-row span:last-child{color:var(--muted);white-space:nowrap}
 .library-heading{display:flex;justify-content:space-between;align-items:center;margin:15px 0}
 .library-heading h2{font-size:1.1rem}
 .library-tools{display:flex;gap:8px;margin-bottom:10px}
@@ -117,9 +138,11 @@ button:active{opacity:.75}
       <div class="pool-actions">
         <button class="reset-btn" id="resetSeenBtn" title="清空已抽记录，让所有作品重新进入池子">重置已抽</button>
         <label><input type="checkbox" id="noRepeat" checked>不重复</label>
+        <label><input type="checkbox" id="equalMode">等概率</label>
       </div>
     </div>
     <button class="draw-btn" id="drawBtn">立即开抽</button>
+    <div class="roll" id="rollBox"><div class="roll-code" id="rollCode">？？？</div><div class="roll-hint" id="rollHint">正在抽选…</div></div>
     <div class="result" id="result">
       <div class="rank-badge" id="rankBadge"></div>
       <div class="code" id="code"></div>
@@ -135,6 +158,7 @@ button:active{opacity:.75}
       </div>
     </div>
     <div class="history"><div class="history-title"><h3>最近抽取</h3><button class="h-clear" id="clearHistoryBtn">清空历史</button></div><div class="history-list" id="historyList"></div></div>
+    <div class="watch" id="watchSection"><div class="watch-title"><h3>观看数据</h3><button class="reset-btn" id="resetWatchBtn" title="清空观看次数统计">重置统计</button></div><div class="watch-grid" id="watchStats"></div></div>
   </div>
 
   <div id="libraryPage" class="page">
@@ -195,11 +219,19 @@ const KEY_DELETED='av_deleted_items_v1';
 const KEY_UNDO='av_undo_stack_v1';
 const KEY_SEEN='av_draw_seen_v1';
 const KEY_NOREPEAT='av_no_repeat';
+const KEY_EQUAL='av_equal_mode';
+const KEY_COOLDOWN='av_cooldown_until';
+const KEY_WATCH='av_watch_stats';
+const COOLDOWN_MS=5*60*1000;
+const ROLL_MS=1100;
 let LIBRARY=[...FALLBACK_DATA],filter='all',editingCode=null;
 let history=safeParse(localStorage.getItem(KEY_HISTORY),[]);
 let undoStack=safeParse(localStorage.getItem(KEY_UNDO),[]);
 let seenCodes=safeParse(localStorage.getItem(KEY_SEEN),[]);
 let noRepeat=localStorage.getItem(KEY_NOREPEAT)!=='0';
+let equalMode=localStorage.getItem(KEY_EQUAL)==='1';
+let watchStats=safeParse(localStorage.getItem(KEY_WATCH),{});
+let rolling=false;
 const dlg=document.getElementById('addDialog');
 
 function safeParse(value,fallback){try{return value?JSON.parse(value):fallback}catch(e){return fallback}}
@@ -277,7 +309,24 @@ function updateCount(){
   document.getElementById('resetSeenBtn').style.display=seenCodes.length?'':'none';
   updateStats();
 }
+function fmtLeft(ms){const t=Math.ceil(ms/1000),m=Math.floor(t/60),x=t%60;return m?`${m}分${String(x).padStart(2,'0')}秒`:`${x}秒`}
+function cooldownLeft(){const u=Number(localStorage.getItem(KEY_COOLDOWN)||0);return Math.max(0,u-Date.now())}
+function setCooldown(){localStorage.setItem(KEY_COOLDOWN,String(Date.now()+COOLDOWN_MS))}
+function refreshCooldown(){
+  const btn=document.getElementById('drawBtn'),again=document.getElementById('againBtn');
+  const left=rolling?0:cooldownLeft();
+  if(left>0){
+    btn.disabled=true;btn.textContent=`冷却中（${fmtLeft(left)}）`;
+    again.disabled=true;again.textContent=`冷却中（${fmtLeft(left)}）`;
+  }else{
+    btn.disabled=rolling;btn.textContent=rolling?'抽选中…':'立即开抽';
+    again.disabled=rolling;again.textContent='再抽一次';
+  }
+}
+setInterval(refreshCooldown,500);
 function draw(){
+  if(rolling)return;
+  if(cooldownLeft()>0){refreshCooldown();return}
   let pool=getDrawPool();
   if(!pool.length){
     const base=getPool();
@@ -285,11 +334,23 @@ function draw(){
     if(!confirm(`当前筛选下 ${base.length} 部都抽过了，要重置已抽记录重新开始吗？`))return;
     resetSeen();pool=base;
   }
+  // 等概率：每个候选作品权重相同；否则保持 S=3 / A=2 / 其他=1
   const weighted=[];
-  pool.forEach(item=>{const w=item.rank==='S'?3:item.rank==='A'?2:1;for(let i=0;i<w;i++)weighted.push(item)});
+  pool.forEach(item=>{const w=equalMode?1:(item.rank==='S'?3:item.rank==='A'?2:1);for(let i=0;i<w;i++)weighted.push(item)});
   const item=weighted[Math.floor(Math.random()*weighted.length)];
-  markSeen(item.code);
-  show(item);pushHistory(item);
+  rolling=true;refreshCooldown();
+  const box=document.getElementById('rollBox'),codeEl=document.getElementById('rollCode'),hintEl=document.getElementById('rollHint');
+  box.classList.add('show');hintEl.textContent='正在抽选…';
+  const id=setInterval(()=>{codeEl.textContent=pool[Math.floor(Math.random()*pool.length)].code},80);
+  setTimeout(()=>{
+    clearInterval(id);
+    codeEl.textContent=item.code;
+    hintEl.textContent='抽中了！';
+    markSeen(item.code);
+    show(item);pushHistory(item);
+    rolling=false;setCooldown();refreshCooldown();
+    setTimeout(()=>{box.classList.remove('show')},1200);
+  },ROLL_MS);
 }
 function markSeen(code){if(!seenCodes.includes(code)){seenCodes.push(code);saveSeen();updateCount();}}
 function resetSeen(){seenCodes=[];saveSeen();updateCount();}
@@ -319,18 +380,54 @@ function renderHistory(){
     const main=document.createElement('button');main.className='h-main';main.type='button';main.title='重新显示这条结果';
     main.textContent=`${h.code} · ${h.actress||''}`;
     const time=document.createElement('span');time.className='h-meta';if(h.t)time.textContent=fmtTime(h.t);main.appendChild(time);
-    main.onclick=()=>showHistoryItem(h);
+    main.onclick=()=>{showHistoryItem(h);const hh=history.find(x=>x.code===h.code);if(hh&&!hh.watched){hh.watched=true;recordWatch(h.code);localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()}};
     const ops=document.createElement('div');ops.className='h-ops';
-    const link=document.createElement('a');link.href=h.link||`https://missav.ws/search/${encodeURIComponent(h.code)}`;link.target='_blank';link.rel='noopener';link.textContent='查看';
+    const link=document.createElement('a');link.href=h.link||`https://missav.ws/search/${encodeURIComponent(h.code)}`;link.target='_blank';link.rel='noopener';link.textContent='查看';link.onclick=()=>recordWatch(h.code);
+    const view=document.createElement('button');view.className='h-view'+(h.watched?' checked':'');view.type='button';view.title='标记为已看';view.textContent=h.watched?'已看':'没看';view.onclick=()=>toggleWatched(h.code);
     const del=document.createElement('button');del.className='h-del';del.type='button';del.title='删除这条记录';del.textContent='✕';
     del.onclick=()=>{history.splice(idx,1);localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()};
-    ops.append(link,del);row.append(main,ops);el.appendChild(row);
+    ops.append(link,view,del);row.append(main,ops);el.appendChild(row);
   });
+}
+function recordWatch(code){watchStats[code]=watchStats[code]||{count:0,views:0,last:0};watchStats[code].count++;watchStats[code].last=Date.now();localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));renderWatchStats()}
+function toggleWatched(code){
+  const h=history.find(x=>x.code===code);if(!h)return;
+  if(h.watched){h.watched=false;if(watchStats[code]&&watchStats[code].count>0)watchStats[code].count--;}
+  else{h.watched=true;watchStats[code]=watchStats[code]||{count:0,views:0,last:0};watchStats[code].count++;watchStats[code].last=Date.now();}
+  if(watchStats[code]&&watchStats[code].count<=0)delete watchStats[code];
+  localStorage.setItem(KEY_HISTORY,JSON.stringify(history));localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));
+  renderHistory();renderWatchStats();
 }
 function showHistoryItem(h){
   const item=LIBRARY.find(x=>x.code===h.code)||{code:h.code,actress:h.actress,link:h.link,rank:'-'};
   show(item);
   {const r=document.getElementById('result');if(r.scrollIntoView)r.scrollIntoView({behavior:'smooth',block:'center'})}
+}
+function renderWatchStats(){
+  const box=document.getElementById('watchStats');if(!box)return;
+  const hist=history||[];const seen=seenCodes||[];
+  const drawn=hist.length;
+  const watched=hist.filter(x=>x.watched).length;
+  const hit=drawn?Math.round(watched/drawn*100):0;
+  const totalWatch=Object.values(watchStats||{}).reduce((a,x)=>a+(x.count||0),0);
+  const cards=[['抽选次数',drawn],['已看次数',totalWatch],['已看比例',hit+'%'],['抽过作品',seen.length]];
+  box.innerHTML='';
+  cards.forEach(([label,value])=>{const c=document.createElement('div');c.className='watch-card';const n=document.createElement('div');n.className='watch-number';n.textContent=value;const l=document.createElement('div');l.className='watch-label';l.textContent=label;c.append(n,l);box.appendChild(c)});
+  const top=Object.entries(watchStats||{}).filter(([,x])=>x&&x.count>0).sort((a,b)=>b[1].count-a[1].count).slice(0,5);
+  if(top.length){
+    const wrap=document.createElement('div');wrap.className='watch-list';wrap.style.gridColumn='1/-1';
+    const max=top[0][1].count;
+    top.forEach(([code,x])=>{
+      const row=document.createElement('div');row.className='watch-row';
+      const name=document.createElement('span');name.textContent=code;
+      const meta=document.createElement('span');meta.textContent=`已看 ${x.count} 次`;
+      row.append(name,meta);wrap.appendChild(row);
+      const bar=document.createElement('div');bar.className='watch-bar';bar.style.gridColumn='1/-1';const fill=document.createElement('div');fill.style.width=Math.max(6,Math.round(x.count/max*100))+'%';bar.appendChild(fill);wrap.appendChild(bar);
+    });
+    box.appendChild(wrap);
+  }else{
+    const empty=document.createElement('div');empty.className='watch-empty';empty.style.gridColumn='1/-1';empty.textContent='还没有观看记录：抽中后点“查看”会自动记一次已看，或在历史里点“没看/已看”手动切换';box.appendChild(empty);
+  }
 }
 function updateStats(){
   document.getElementById('totalCount').textContent=LIBRARY.length;
@@ -476,11 +573,14 @@ document.querySelectorAll('.filters button').forEach(btn=>btn.addEventListener('
 document.getElementById('drawBtn').addEventListener('click',draw);
 document.getElementById('againBtn').addEventListener('click',draw);
 document.getElementById('noRepeat').checked=noRepeat;
+document.getElementById('equalMode').checked=equalMode;
+document.getElementById('equalMode').addEventListener('change',e=>{equalMode=e.target.checked;localStorage.setItem(KEY_EQUAL,equalMode?'1':'0');updateCount()});
+document.getElementById('resetWatchBtn').addEventListener('click',()=>{if(!confirm('确定清空全部观看统计？'))return;watchStats={};localStorage.setItem(KEY_WATCH,'{}');history.forEach(h=>{h.watched=false});localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory();renderWatchStats()});
 document.getElementById('noRepeat').addEventListener('change',e=>{noRepeat=e.target.checked;localStorage.setItem(KEY_NOREPEAT,noRepeat?'1':'0');updateCount()});
 document.getElementById('resetSeenBtn').addEventListener('click',()=>{if(confirm('重置后所有作品都会重新进入抽取池，确定吗？'))resetSeen()});
 document.getElementById('clearHistoryBtn').addEventListener('click',()=>{if(!confirm('确定清空全部抽取历史？'))return;history=[];localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-initLibrary().then(()=>{pruneSeen();updateCount();});renderHistory();updateUndoButton();
+initLibrary().then(()=>{pruneSeen();updateCount();});renderHistory();renderWatchStats();updateUndoButton();refreshCooldown();
 </script>
 </body>
 </html>
