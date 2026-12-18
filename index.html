@@ -300,6 +300,7 @@ async function initLibrary(){
     if(res.ok){const json=await res.json();if(Array.isArray(json))base=json}
   }catch(e){console.log('使用备用数据')}
   LIBRARY=mergeByCode(base,getCustom());
+  invalidateTagCache();
   updateCount();renderLibrary();updateUndoButton();
 }
 function isLibraryFiltering(){
@@ -486,13 +487,15 @@ const JR_TAGS={"theme": {"label": "题材主题", "tags": ["多人群交", "痴�
 const JR_TAG_RULES={"巨乳": "巨乳", "美乳": "D杯|C-D杯|D左右", "美少女": "清纯|可爱|甜美", "苗条": "苗条", "美腿": "美腿|长腿", "高颜值": "精致|甜美|清纯", "童颜": "童颜", "人妻少妇": "人妻", "熟女": "成熟|人妻", "OL职场": "OL|女上司|秘书|受付|不動産|先輩", "女秘书": "秘书", "女教师": "教师", "女仆女佣": "女仆", "丝袜连裤袜": "パンスト|黑丝|黒丝|丝袜|过膝袜|ニーハイ", "学生制服": "制服|学生", "水手服": "学生|制服", "泳装": "泳装", "比基尼": "比基尼", "和服浴衣": "和服|浴衣", "职业制服": "制服|OL", "高筒长靴": "高筒|长靴", "高跟鞋": "高跟鞋", "眼镜娘": "眼镜", "兔女郎": "兔女郎", "裸体围裙": "围裙", "紧身连体衣": "紧身", "旗袍装扮": "旗袍", "婚纱礼服": "婚纱", "角色扮演": "角色扮演|角色", "情趣玩具": "玩具", "淫语": "淫语", "素人": "素人", "剧情向": "剧情", "无码": "无码", "主观视角": "主观", "纯爱恋爱": "纯爱|恋爱", "人妻出轨": "人妻出轨|出轨", "出轨偷情": "出轨|偷情", "素人纪实": "素人|纪实", "风俗女郎": "风俗", "泡泡浴风俗": "泡泡浴", "温泉旅馆": "温泉", "多人合集": "合集|多人类", "多人": "多人合集", "3P三人行": "3P|合集", "双女优合演": "双女优|合集", "多人群交": "多人|合集", "姐妹": "姐妹", "清纯邻家": "清纯|邻家", "美臀": "美臀", "美背": "美背", "雪白肤色": "雪白", "丰满微胖": "微胖", "娇小身材": "娇小", "巨根大器": "巨根", "肌肉猛男": "肌肉", "金发": "金发", "混血美女": "混血", "短发": "短发", "明星脸": "明星", "痴女主动": "痴女", "绿帽NTR": "NTR", "办公室情景": "办公室|OL", "校园题材": "校园|学生", "共浴洗澡": "共浴|洗澡", "车震野战": "车震|野战", "公共场所露出": "露出|公共场所", "户外露出": "户外|露出", "车站野战": "车站", "旅行度假": "旅行|度假"};
 const TAG_DIMS=['theme','outfit','role','action','body','fetish','scene'];
 const JR_FACE=JR_TAGS.body.tags.concat(JR_TAGS.role.tags);
-function tagTextOf(it){return [it.code,it.actress,it.face,it.clothing,it.note].concat(Array.isArray(it.tags)?it.tags:[]).map(x=>String(x||'').toUpperCase()).join(' ')}
+const _tagTextCache=new WeakMap();
+function tagTextOf(it){let v=_tagTextCache.get(it);if(v!==undefined)return v;v=[it.code,it.actress,it.face,it.clothing,it.note].concat(Array.isArray(it.tags)?it.tags:[]).map(x=>String(x||'').toUpperCase()).join(' ');_tagTextCache.set(it,v);return v}
+const JR_TAG_RULES_RE={};for(const k in JR_TAG_RULES){try{JR_TAG_RULES_RE[k]=new RegExp(JR_TAG_RULES[k])}catch(e){}}
 function matchTagRaw(it,raw){
   const up=String(raw||'').toUpperCase();
   if(!up)return false;
   if(tagTextOf(it).includes(up))return true;
-  const rule=JR_TAG_RULES[raw];
-  if(rule&&new RegExp(rule).test(tagTextOf(it)))return true;
+  const re=JR_TAG_RULES_RE[raw];
+  if(re&&re.test(tagTextOf(it)))return true;
   return false;
 }
 function itemHasTag(it,raw){return matchTagRaw(it,raw)}
@@ -505,11 +508,15 @@ let selectedTags=new Set();
 let selectedCollections=new Set();
 function collectionOf(it){return it.collection||'精选集'}
 function collectionList(){const set=new Set();LIBRARY.forEach(it=>set.add(collectionOf(it)));return [...set]}
+let _tagCountsCache=null;
+function invalidateTagCache(){_tagCountsCache=null;}
 function tagCounts(){
+  if(_tagCountsCache)return _tagCountsCache;
   const counts={};
   LIBRARY.forEach(it=>{const seen=new Set();
     TAG_DIMS.forEach(d=>JR_TAGS[d].tags.forEach(t=>{if(!seen.has(t)&&itemHasTag(it,t)){seen.add(t);counts[t]=(counts[t]||0)+1}}));
   });
+  _tagCountsCache=counts;
   return counts;
 }
 function renderTagChips(){
@@ -593,8 +600,17 @@ function randomPickFromCurrent(){
   show(item);
   document.getElementById('result').scrollIntoView&&document.getElementById('result').scrollIntoView({behavior:'smooth',block:'center'});
 }
+const RENDER_STEP=120;
+let renderLimit=RENDER_STEP,renderSig='';
+function currentFilterSig(){
+  return [document.getElementById('librarySearch').value,document.getElementById('filterActress').value,
+    document.getElementById('filterFace').value,document.getElementById('filterClothing').value,
+    document.getElementById('librarySort').value,[...selectedTags].join(','),[...selectedCollections].join(',')].join('|');
+}
 function renderLibrary(){
   const list=document.getElementById('libraryList'),sort=document.getElementById('librarySort').value;
+  const sig=currentFilterSig();
+  if(sig!==renderSig){renderSig=sig;renderLimit=RENDER_STEP;}
   let items=getFilteredLibrary();
   if(sort==='code')items.sort((a,b)=>normalize(a.code).localeCompare(normalize(b.code)));
   if(sort==='actress')items.sort((a,b)=>(a.actress||'').localeCompare(b.actress||''));
@@ -603,7 +619,7 @@ function renderLibrary(){
   document.getElementById('filterResultCount').textContent=`匹配 ${items.length} / ${LIBRARY.length}`;
   list.replaceChildren();
   if(!items.length){const empty=document.createElement('div');empty.className='empty-library';empty.textContent=LIBRARY.length?'没有找到符合条件的作品':'片库还是空的，点击上方添加番号';list.appendChild(empty);return}
-  items.forEach(item=>{
+  items.slice(0,renderLimit).forEach(item=>{
     const card=document.createElement('div');card.className='library-item';
     const top=document.createElement('div');top.className='library-top';
     const code=document.createElement('div');code.className='library-code';code.textContent=item.code;
@@ -617,6 +633,12 @@ function renderLibrary(){
     const del=document.createElement('button');del.className='delete-btn';del.textContent='删除';del.onclick=()=>deleteLibraryItem(item.code);
     actions.append(fav,view,edit,del);card.append(top,info,actions);list.appendChild(card);
   });
+  if(items.length>renderLimit){
+    const more=document.createElement('button');more.className='tag-more';more.style.display='block';more.style.margin='10px auto';
+    more.textContent=`显示更多（还有 ${items.length-renderLimit} 部）`;
+    more.onclick=()=>{renderLimit+=RENDER_STEP;renderLibrary()};
+    list.appendChild(more);
+  }
   if(syncFilter)updateCount();
 }
 function openAddDialog(){
@@ -657,7 +679,7 @@ function deleteLibraryItem(code){
   const normalized=normalize(code);takeSnapshot('删除作品 '+normalized);
   const deleted=getDeleted();if(!deleted.map(normalize).includes(normalized))deleted.push(normalized);
   saveDeleted(deleted);saveCustom(getCustom().filter(x=>normalize(x.code)!==normalized));
-  LIBRARY=LIBRARY.filter(x=>normalize(x.code)!==normalized);updateCount();renderLibrary();
+  LIBRARY=LIBRARY.filter(x=>normalize(x.code)!==normalized);invalidateTagCache();updateCount();renderLibrary();
 }
 document.getElementById('exportBtn').onclick=()=>{
   const blob=new Blob([JSON.stringify(LIBRARY,null,2)],{type:'application/json'});
