@@ -42,7 +42,8 @@ h1{text-align:center;font-size:1.4rem;margin-bottom:4px;background:linear-gradie
 .history-item{background:var(--card);padding:10px 12px;border-radius:8px;font-size:.85rem;display:flex;justify-content:space-between;align-items:center}
 .history-item a{color:var(--accent);text-decoration:none}
 .history-item .h-main{color:var(--accent);text-decoration:none;cursor:pointer;flex:1;text-align:left;background:none;border:none;padding:0;font:inherit}
-.history-item .h-meta{color:var(--muted);font-size:.72rem;margin-left:6px}
+.history-item
+ .h-meta{color:var(--muted);font-size:.72rem;margin-left:6px}
 .history-item .h-ops{display:flex;gap:8px;flex-shrink:0;align-items:center}
 .history-item .h-del{color:var(--muted);text-decoration:none;cursor:pointer;background:none;border:none;font:inherit;padding:0}
 .history-item .h-del:hover{color:var(--accent)}
@@ -189,7 +190,8 @@ const FALLBACK_DATA = [
   {"code":"IPZZ-961","actress":"楓カレン","status":"已确认","face":"精致甜美（甜美/精致）","clothing":"OL/女上司","rank":"S","link":"https://missav.ws/search/IPZZ-961","note":"D杯左右"},
   {"code":"IPX-917","actress":"桃乃木かな","status":"已确认","face":"精致可爱（可爱/精致）","clothing":"OL/女上司","rank":"S","link":"https://missav.ws/search/IPX-917","note":"D杯左右"}
 ];
-const KEY_CUSTOM='av_custom_items_v1';
+const 
+KEY_CUSTOM='av_custom_items_v1';
 const KEY_HISTORY='av_draw_history';
 const KEY_DELETED='av_deleted_items_v1';
 const KEY_UNDO='av_undo_stack_v1';
@@ -475,4 +477,11 @@ document.querySelectorAll('.filters button').forEach(btn=>btn.addEventListener('
 }));
 document.getElementById('drawBtn').addEventListener('click',draw);
 document.getElementById('noRepeat').checked=noRepeat;
-document.getElementById('noRepeat').addEventListener('change',e=>{noRepeat=e.target.checked;localStorage.setI
+document.getElementById('noRepeat').addEventListener('change',e=>{noRepeat=e.target.checked;localStorage.setItem(KEY_NOREPEAT,noRepeat?'1':'0');updateCount()});
+document.getElementById('resetSeenBtn').addEventListener('click',()=>{if(confirm('重置后所有作品都会重新进入抽取池，确定吗？'))resetSeen()});
+document.getElementById('clearHistoryBtn').addEventListener('click',()=>{if(!confirm('确定清空全部抽取历史？'))return;history=[];localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+initLibrary().then(()=>{pruneSeen();updateCount();});renderHistory();updateUndoButton();
+</script>
+</body>
+</html>
