@@ -74,6 +74,24 @@ h1{text-align:center;font-size:1.4rem;margin-bottom:4px;background:linear-gradie
 .watch-list{display:flex;flex-direction:column;gap:5px;font-size:.82rem}
 .watch-row{display:flex;justify-content:space-between;gap:10px;background:var(--card);padding:8px 10px;border-radius:8px}
 .watch-row span:last-child{color:var(--muted);white-space:nowrap}
+.watch-section{grid-column:1/-1}
+.watch-sec-title{font-size:.82rem;color:var(--muted);margin:14px 0 6px;display:flex;justify-content:space-between}
+.watch-kv{display:flex;justify-content:space-between;gap:10px;font-size:.82rem;padding:6px 2px;border-bottom:1px solid #1f1f29}
+.watch-kv .v{color:var(--muted);white-space:nowrap}
+.actor-link{color:var(--accent);cursor:pointer;text-decoration:underline dotted}
+.actor-top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.actor-back{background:var(--card);border:1px solid #333;color:var(--text);border-radius:9px;padding:7px 12px;font-size:.8rem;cursor:pointer}
+.actor-name{font-size:1.25rem;font-weight:800;word-break:break-word}
+.actor-sub{font-size:.82rem;color:var(--muted);margin:16px 0 8px;display:flex;justify-content:space-between}
+.actor-random{display:block;width:100%;padding:14px;font-size:1rem;font-weight:700;border:none;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;cursor:pointer;margin:6px 0 4px}
+.actor-works{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.actor-work{background:var(--card);border-radius:10px;padding:8px;cursor:pointer}
+.actor-work img{width:100%;height:110px;object-fit:cover;border-radius:6px;background:#23232e;display:block;margin-bottom:6px}
+.aw-code{font-weight:800;font-size:.85rem;word-break:break-all}
+.aw-meta{font-size:.7rem;color:var(--muted);margin-top:3px;word-break:break-word}
+.actor-recent-list{display:flex;flex-direction:column;gap:5px}
+.actor-recent-row{background:var(--card);border-radius:8px;padding:8px 10px;font-size:.82rem;display:flex;justify-content:space-between;gap:10px}
+.actor-recent-row span:last-child{color:var(--muted);white-space:nowrap}
 .library-heading{display:flex;justify-content:space-between;align-items:center;margin:15px 0}
 .library-heading h2{font-size:1.1rem}
 .library-tools{display:flex;gap:8px;margin-bottom:10px}
@@ -158,7 +176,7 @@ button:active{opacity:.75}
     <div class="result" id="result">
       <img class="result-cover" id="resultCover" alt="" referrerpolicy="no-referrer">
       <div class="code" id="code"></div>
-      <div class="actress" id="actress"></div>
+      <div class="actress actor-link" id="actress" title="查看演员详情"></div>
       <div class="meta">
         <div>脸型：<span id="face"></span></div>
         <div>服装：<span id="clothing"></span></div>
@@ -207,6 +225,16 @@ button:active{opacity:.75}
     <div class="df-list" id="favList"></div>
     <div class="library-footer">数据保存在当前浏览器 · 请定期导出备份</div>
   </div>
+
+  <div id="actorPage" class="page">
+    <div class="actor-top"><button class="actor-back" id="actorBack">← 返回</button><div class="actor-name" id="actorName"></div></div>
+    <div class="watch-grid" id="actorStats"></div>
+    <button class="actor-random" id="actorRandomBtn">🎲 随机抽这位演员的作品</button>
+    <div class="actor-sub"><span>最近抽中</span></div>
+    <div class="actor-recent-list" id="actorRecent"></div>
+    <div class="actor-sub"><span>全部作品</span><span id="actorWorkCount"></span></div>
+    <div class="actor-works" id="actorWorks"></div>
+  </div>
 </div>
 
 <dialog id="addDialog">
@@ -241,6 +269,7 @@ const KEY_COOLDOWN='av_item_cooldown';
 const KEY_WATCH='av_watch_stats';
 const KEY_FAV='av_favorites_v1';
 const KEY_SYNC='av_sync_filter';
+const KEY_STATS='av_stats_v1';
 const COOLDOWN_MS=5*60*1000; // 同一部作品抽到后，这么久之内不会再抽到
 const ROLL_MS=1100;
 let LIBRARY=[...FALLBACK_DATA],filter='all',editingCode=null;
@@ -253,6 +282,8 @@ let watchStats=safeParse(localStorage.getItem(KEY_WATCH),{});
 let rolling=false;
 let favorites=safeParse(localStorage.getItem(KEY_FAV),[]).filter(x=>typeof x==='string');
 let syncFilter=localStorage.getItem(KEY_SYNC)!=='0';
+let drawStats=Object.assign({draws:0,drawsByMonth:{},drawnCodes:[],watchByMonth:{}},safeParse(localStorage.getItem(KEY_STATS),{}));
+let prevPage='drawPage';
 const dlg=document.getElementById('addDialog');
 
 function safeParse(value,fallback){try{return value?JSON.parse(value):fallback}catch(e){return fallback}}
@@ -330,6 +361,32 @@ function getPool(){
 }
 function pruneSeen(){seenCodes=seenCodes.filter(c=>LIBRARY.some(x=>x.code===c));}
 function saveSeen(){localStorage.setItem(KEY_SEEN,JSON.stringify(seenCodes));}
+function monthKey(d){const x=d||new Date();return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')}
+function saveDrawStats(){localStorage.setItem(KEY_STATS,JSON.stringify(drawStats))}
+function ensureDrawStats(){
+  if(!drawStats||typeof drawStats!=='object')drawStats={};
+  if(typeof drawStats.draws!=='number'){
+    drawStats.draws=Math.max((history||[]).length,(seenCodes||[]).length);
+    drawStats.drawnCodes=(seenCodes||[]).slice();
+  }
+  if(!drawStats.drawsByMonth)drawStats.drawsByMonth={};
+  if(!drawStats.watchByMonth)drawStats.watchByMonth={};
+  if(!Array.isArray(drawStats.drawnCodes))drawStats.drawnCodes=[];
+}
+function recordDraw(code){
+  ensureDrawStats();
+  drawStats.draws++;
+  const m=monthKey();
+  drawStats.drawsByMonth[m]=(drawStats.drawsByMonth[m]||0)+1;
+  if(code&&!drawStats.drawnCodes.includes(code))drawStats.drawnCodes.push(code);
+  saveDrawStats();
+}
+function bumpWatchMonth(delta){
+  ensureDrawStats();
+  const m=monthKey();
+  drawStats.watchByMonth[m]=Math.max(0,(drawStats.watchByMonth[m]||0)+delta);
+  saveDrawStats();
+}
 function updateCount(){
   const now=Date.now();
   const all=getPool(),avail=getDrawPool().filter(x=>cooldownLeftOf(x.code)<=0);
@@ -361,9 +418,31 @@ function getDrawPool(){
   const pool=getPool();
   return noRepeat?pool.filter(x=>!seenCodes.includes(x.code)):pool;
 }
+function pickWeighted(pool){
+  const weighted=[];
+  pool.forEach(item=>{const w=equalMode?1:(item.rank==='S'?3:item.rank==='A'?2:1);for(let i=0;i<w;i++)weighted.push(item)});
+  return weighted[Math.floor(Math.random()*weighted.length)];
+}
+function startRoll(pool){
+  if(rolling||!pool.length)return;
+  const item=pickWeighted(pool);
+  rolling=true;refreshCooldown();
+  const box=document.getElementById('rollBox'),codeEl=document.getElementById('rollCode'),hintEl=document.getElementById('rollHint');
+  box.classList.add('show');hintEl.textContent='正在抽选…';
+  const id=setInterval(()=>{codeEl.textContent=pool[Math.floor(Math.random()*pool.length)].code},80);
+  setTimeout(()=>{
+    clearInterval(id);
+    codeEl.textContent=item.code;
+    hintEl.textContent='抽中了！';
+    markSeen(item.code);
+    recordDraw(item.code);
+    show(item);pushHistory(item);
+    rolling=false;setItemCooldown(item.code);refreshCooldown();
+    setTimeout(()=>{box.classList.remove('show')},1200);
+  },ROLL_MS);
+}
 function draw(){
   if(rolling)return;
-  const now=Date.now();
   let pool=getDrawPool().filter(x=>cooldownLeftOf(x.code)<=0);
   if(!pool.length){
     const base=getPool();
@@ -377,23 +456,7 @@ function draw(){
   }
   if(!pool.length)pool=getPool(); // 关闭不重复且全部冷却时，也在冷却内随机
   if(!pool.length)return alert('当前筛选下没有可抽的作品');
-  // 等概率：每个候选作品权重相同；否则保持 S=3 / A=2 / 其他=1
-  const weighted=[];
-  pool.forEach(item=>{const w=equalMode?1:(item.rank==='S'?3:item.rank==='A'?2:1);for(let i=0;i<w;i++)weighted.push(item)});
-  const item=weighted[Math.floor(Math.random()*weighted.length)];
-  rolling=true;refreshCooldown();
-  const box=document.getElementById('rollBox'),codeEl=document.getElementById('rollCode'),hintEl=document.getElementById('rollHint');
-  box.classList.add('show');hintEl.textContent='正在抽选…';
-  const id=setInterval(()=>{codeEl.textContent=pool[Math.floor(Math.random()*pool.length)].code},80);
-  setTimeout(()=>{
-    clearInterval(id);
-    codeEl.textContent=item.code;
-    hintEl.textContent='抽中了！';
-    markSeen(item.code);
-    show(item);pushHistory(item);
-    rolling=false;setItemCooldown(item.code);refreshCooldown();
-    setTimeout(()=>{box.classList.remove('show')},1200);
-  },ROLL_MS);
+  startRoll(pool);
 }
 function markSeen(code){if(!seenCodes.includes(code)){seenCodes.push(code);saveSeen();updateCount();}}
 function resetSeen(){seenCodes=[];saveSeen();updateCount();}
@@ -419,7 +482,7 @@ function show(item){
   const box=document.getElementById('result');box.classList.remove('show');void box.offsetWidth;
   bindCover(document.getElementById('resultCover'),item);
   document.getElementById('code').textContent=item.code;
-  document.getElementById('actress').textContent=item.actress||'待核实';
+  const actEl=document.getElementById('actress');actEl.textContent=item.actress||'待核实';actEl.onclick=item.actress?()=>openActor(item.actress):null;
   document.getElementById('face').textContent=item.face||'-';
   document.getElementById('clothing').textContent=item.clothing||'-';
   const noteRow=document.getElementById('noteRow');
@@ -451,13 +514,14 @@ function renderHistory(){
     ops.append(link,view,del);row.append(main,ops);el.appendChild(row);
   });
 }
-function recordWatch(code){watchStats[code]=watchStats[code]||{count:0,views:0,last:0};watchStats[code].count++;watchStats[code].last=Date.now();localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));renderWatchStats()}
+function recordWatch(code){watchStats[code]=watchStats[code]||{count:0,views:0,last:0};watchStats[code].count++;watchStats[code].last=Date.now();localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));bumpWatchMonth(1);renderWatchStats()}
 function toggleWatched(code){
   const h=history.find(x=>x.code===code);if(!h)return;
   if(h.watched){h.watched=false;if(watchStats[code]&&watchStats[code].count>0)watchStats[code].count--;}
   else{h.watched=true;watchStats[code]=watchStats[code]||{count:0,views:0,last:0};watchStats[code].count++;watchStats[code].last=Date.now();}
   if(watchStats[code]&&watchStats[code].count<=0)delete watchStats[code];
   localStorage.setItem(KEY_HISTORY,JSON.stringify(history));localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));
+  bumpWatchMonth(h.watched?1:-1);
   renderHistory();renderWatchStats();
 }
 function showHistoryItem(h){
@@ -467,29 +531,72 @@ function showHistoryItem(h){
 }
 function renderWatchStats(){
   const box=document.getElementById('watchStats');if(!box)return;
-  const hist=history||[];const seen=seenCodes||[];
-  const drawn=hist.length;
-  const watched=hist.filter(x=>x.watched).length;
-  const hit=drawn?Math.round(watched/drawn*100):0;
-  const totalWatch=Object.values(watchStats||{}).reduce((a,x)=>a+(x.count||0),0);
-  const cards=[['抽选次数',drawn],['已看次数',totalWatch],['已看比例',hit+'%'],['抽过作品',seen.length]];
+  ensureDrawStats();
+  const mk=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el};
+  const watchCodes=Object.keys(watchStats||{}).filter(c=>watchStats[c]&&watchStats[c].count>0);
+  const totalWatch=watchCodes.reduce((a,c)=>a+watchStats[c].count,0);
+  const drawnUnique=drawStats.drawnCodes.length;
+  const draws=drawStats.draws||0;
+  const hit=drawnUnique?Math.round(watchCodes.length/drawnUnique*100):0;
   box.innerHTML='';
-  cards.forEach(([label,value])=>{const c=document.createElement('div');c.className='watch-card';const n=document.createElement('div');n.className='watch-number';n.textContent=value;const l=document.createElement('div');l.className='watch-label';l.textContent=label;c.append(n,l);box.appendChild(c)});
-  const top=Object.entries(watchStats||{}).filter(([,x])=>x&&x.count>0).sort((a,b)=>b[1].count-a[1].count).slice(0,5);
-  if(top.length){
-    const wrap=document.createElement('div');wrap.className='watch-list';wrap.style.gridColumn='1/-1';
-    const max=top[0][1].count;
-    top.forEach(([code,x])=>{
-      const row=document.createElement('div');row.className='watch-row';
-      const name=document.createElement('span');name.textContent=code;
-      const meta=document.createElement('span');meta.textContent=`已看 ${x.count} 次`;
-      row.append(name,meta);wrap.appendChild(row);
-      const bar=document.createElement('div');bar.className='watch-bar';bar.style.gridColumn='1/-1';const fill=document.createElement('div');fill.style.width=Math.max(6,Math.round(x.count/max*100))+'%';bar.appendChild(fill);wrap.appendChild(bar);
+  [['总抽选次数',draws],['总已看次数',totalWatch],['命中率',hit+'%'],['抽过作品',drawnUnique]].forEach(([label,value])=>{
+    const c=mk('div','watch-card');c.append(mk('div','watch-number',value),mk('div','watch-label',label));box.appendChild(c);
+  });
+  // map code->item
+  const byCode=new Map((LIBRARY||[]).map(x=>[x.code,x]));
+  // 各演员观看次数
+  const actorCounts=new Map();
+  const rankCounts={S:0,A:0,B:0,C:0,'?':0};
+  const tagCounts=new Map();
+  watchCodes.forEach(code=>{
+    const wc=watchStats[code].count||0;const item=byCode.get(code);
+    const actor=(item&&item.actress)||'未知演员';
+    actorCounts.set(actor,(actorCounts.get(actor)||0)+wc);
+    const rk=(item&&item.rank)||'?';rankCounts[rk]=(rankCounts[rk]||0)+wc;
+    if(item){itemTagList(item).forEach(t=>tagCounts.set(t,(tagCounts.get(t)||0)+wc))}
+  });
+  // actor section
+  const actorSec=mk('div','watch-section');actorSec.appendChild(mk('div','watch-sec-title','各演员观看次数'));
+  const actors=[...actorCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10);
+  if(actors.length){
+    const max=actors[0][1];
+    actors.forEach(([name,n])=>{
+      const row=mk('div','watch-row');const nm=mk('span','',name);nm.className='actor-link';nm.onclick=()=>openActor(name);
+      row.append(nm,mk('span','',`${n} 次 · ${totalWatch?Math.round(n/totalWatch*100):0}%`));
+      actorSec.appendChild(row);
+      const bar=mk('div','watch-bar');const fill=mk('div');fill.style.width=Math.max(6,Math.round(n/max*100))+'%';bar.appendChild(fill);actorSec.appendChild(bar);
     });
-    box.appendChild(wrap);
-  }else{
-    const empty=document.createElement('div');empty.className='watch-empty';empty.style.gridColumn='1/-1';empty.textContent='还没有观看记录：抽中后点“查看”会自动记一次已看，或在历史里点“没看/已看”手动切换';box.appendChild(empty);
-  }
+  }else actorSec.appendChild(mk('div','watch-empty','暂无观看记录'));
+  box.appendChild(actorSec);
+  // rank section
+  const rankSec=mk('div','watch-section');rankSec.appendChild(mk('div','watch-sec-title','各等级观看比例'));
+  if(totalWatch){
+    ['S','A','B','C','?'].forEach(rk=>{
+      const n=rankCounts[rk]||0;if(!n&&rk==='?')return;
+      const row=mk('div','watch-kv');row.append(mk('span','',rk==='?'?'未分级':rk+' 级'),mk('span','v',`${n} 次 · ${Math.round(n/totalWatch*100)}%`));rankSec.appendChild(row);
+    });
+  }else rankSec.appendChild(mk('div','watch-empty','暂无观看记录'));
+  box.appendChild(rankSec);
+  // category section
+  const catSec=mk('div','watch-section');catSec.appendChild(mk('div','watch-sec-title','各分类观看比例（按题材标签）'));
+  const cats=[...tagCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10);
+  if(cats.length){
+    cats.forEach(([tag,n])=>{
+      const row=mk('div','watch-kv');row.append(mk('span','',tag),mk('span','v',`${n} 次 · ${Math.round(n/totalWatch*100)}%`));catSec.appendChild(row);
+    });
+  }else catSec.appendChild(mk('div','watch-empty','暂无观看记录'));
+  box.appendChild(catSec);
+  // monthly watch section
+  const monSec=mk('div','watch-section');monSec.appendChild(mk('div','watch-sec-title','每月观看数量'));
+  const months=Object.entries(drawStats.watchByMonth||{}).filter(([,n])=>n>0).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,12);
+  if(months.length){
+    const max=Math.max(...months.map(([,n])=>n));
+    months.forEach(([m,n])=>{
+      const row=mk('div','watch-kv');row.append(mk('span','',m),mk('span','v',`${n} 次`));monSec.appendChild(row);
+      const bar=mk('div','watch-bar');const fill=mk('div');fill.style.width=Math.max(6,Math.round(n/max*100))+'%';bar.appendChild(fill);monSec.appendChild(bar);
+    });
+  }else monSec.appendChild(mk('div','watch-empty','本月开始记录：点“查看”或切“已看”会记入当月'));
+  box.appendChild(monSec);
 }
 function updateStats(){
   document.getElementById('totalCount').textContent=LIBRARY.length;
@@ -631,11 +738,71 @@ function renderFavorites(){
     w.append(a,x);box.appendChild(w);
   });
 }
+function renderActorPageIfOpen(){
+  const ap=document.getElementById('actorPage');
+  if(ap&&ap.classList.contains('active'))renderActorPage(document.getElementById('actorName').textContent);
+}
+function switchPage(id){
+  const active=document.querySelector('.page.active');
+  if(active&&active.id!==id)prevPage=active.id;
+  document.querySelectorAll('.nav-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));
+  if(id==='libraryPage')renderLibrary();
+  if(id==='drawPage')updateCount();
+}
+function showItemInDraw(item){
+  switchPage('drawPage');
+  show(item);
+  const r=document.getElementById('result');if(r&&r.scrollIntoView)r.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function openActor(name){
+  if(!name)return;
+  renderActorPage(name);
+  switchPage('actorPage');
+  const ap=document.getElementById('actorPage');if(ap&&ap.scrollIntoView)ap.scrollIntoView({block:'start'});
+}
+function drawActor(name){
+  if(rolling)return;
+  const works=LIBRARY.filter(x=>(x.actress||'').trim()===name);
+  if(!works.length)return alert('没有该演员的作品');
+  let pool=works.filter(x=>!seenCodes.includes(x.code)&&cooldownLeftOf(x.code)<=0);
+  if(!pool.length){
+    if(!confirm('该演员的作品都抽过或还在冷却中，要重置已抽记录重新开始吗？'))return;
+    resetSeen();
+    pool=works.filter(x=>cooldownLeftOf(x.code)<=0);
+    if(!pool.length)pool=works;
+  }
+  switchPage('drawPage');
+  startRoll(pool);
+}
+function renderActorPage(name){
+  const works=LIBRARY.filter(x=>(x.actress||'').trim()===name);
+  document.getElementById('actorName').textContent=name;
+  const scards=[['全部作品',works.length],['S 级',works.filter(x=>x.rank==='S').length],['A 级',works.filter(x=>x.rank==='A').length],['已观看',works.filter(x=>watchStats[x.code]&&watchStats[x.code].count>0).length]];
+  const sbox=document.getElementById('actorStats');sbox.replaceChildren();
+  scards.forEach(([label,value])=>{const c=document.createElement('div');c.className='watch-card';const n=document.createElement('div');n.className='watch-number';n.textContent=value;const l=document.createElement('div');l.className='watch-label';l.textContent=label;c.append(n,l);sbox.appendChild(c)});
+  // recent
+  const byCode=new Map(works.map(x=>[x.code,x]));
+  const recent=(history||[]).filter(h=>byCode.has(h.code)||h.actress===name).slice(0,10);
+  const rbox=document.getElementById('actorRecent');rbox.replaceChildren();
+  if(!recent.length)rbox.appendChild(document.createElement('div')).textContent='暂无抽取记录';
+  recent.forEach(h=>{const row=document.createElement('div');row.className='actor-recent-row';const left=document.createElement('span');left.className='actor-link';left.textContent=h.code+' · '+(h.actress||'');left.onclick=()=>{const it=byCode.get(h.code)||{code:h.code,actress:h.actress,link:h.link,rank:'-'};showItemInDraw(it)};const tm=document.createElement('span');tm.textContent=fmtTime(h.t);row.append(left,tm);rbox.appendChild(row)});
+  // works grid
+  const wbox=document.getElementById('actorWorks');wbox.replaceChildren();
+  document.getElementById('actorWorkCount').textContent=works.length+' 部';
+  works.forEach(item=>{
+    const card=document.createElement('div');card.className='actor-work';
+    const img=document.createElement('img');img.loading='lazy';bindCover(img,item);
+    const code=document.createElement('div');code.className='aw-code';code.textContent=item.code;
+    const meta=document.createElement('div');meta.className='aw-meta';meta.textContent=(item.rank||'-')+' · '+(item.clothing||'')+' · '+(item.face||'');
+    card.append(img,code,meta);card.onclick=()=>showItemInDraw(item);wbox.appendChild(card);
+  });
+}
 function randomPickFromCurrent(){
   const items=getFilteredLibrary();if(!items.length)return alert('当前筛选下没有作品');
   const item=items[Math.floor(Math.random()*items.length)];
   document.querySelector('.nav-tabs [data-page="drawPage"]').click();
-  markSeen(item.code);setItemCooldown(item.code);pushHistory(item);
+  markSeen(item.code);recordDraw(item.code);setItemCooldown(item.code);pushHistory(item);
   show(item);
   document.getElementById('result').scrollIntoView&&document.getElementById('result').scrollIntoView({behavior:'smooth',block:'center'});
 }
@@ -665,7 +832,7 @@ function renderLibrary(){
     const code=document.createElement('div');code.className='library-code';code.textContent=item.code;
     const rank=document.createElement('span');rank.className='rank-badge rank-'+(item.rank||'C');rank.textContent=item.rank||'-';rank.style.marginBottom='0';top.append(code,rank);
     const info=document.createElement('div');info.className='library-info';
-    [['演员',item.actress||'待核实'],['服装',item.clothing||'-'],['脸型',item.face||'-'],['备注',item.note||'-']].forEach(([label,value])=>{const line=document.createElement('div');line.textContent=`${label}：${value}`;info.appendChild(line)});
+    [['演员',item.actress||'待核实'],['服装',item.clothing||'-'],['脸型',item.face||'-'],['备注',item.note||'-']].forEach(([label,value])=>{const line=document.createElement('div');line.appendChild(document.createTextNode(label+'：'));const vs=document.createElement('span');vs.textContent=value;if(label==='演员'&&item.actress){vs.className='actor-link';vs.onclick=()=>openActor(item.actress)}line.appendChild(vs);info.appendChild(line)});
     const actions=document.createElement('div');actions.className='library-actions';
     const view=document.createElement('button');view.className='view-btn';view.textContent='查看作品';view.onclick=()=>window.open(item.link||`https://missav.ws/search/${encodeURIComponent(item.code)}`,'_blank','noopener');
     const fav=document.createElement('button');fav.className='fav-btn'+(favorites.includes(item.code)?' on':'');fav.textContent=favorites.includes(item.code)?'★ 已收藏':'☆ 收藏';fav.title='加入/移出收藏清单';fav.onclick=()=>toggleFavorite(item.code);
@@ -745,13 +912,9 @@ document.getElementById('importFile').onchange=async e=>{
   }catch(err){alert('导入失败：'+err.message)}
   e.target.value='';
 };
-document.querySelectorAll('.nav-tabs button').forEach(btn=>btn.addEventListener('click',()=>{
-  document.querySelectorAll('.nav-tabs button').forEach(b=>b.classList.remove('active'));
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-  btn.classList.add('active');document.getElementById(btn.dataset.page).classList.add('active');
-  if(btn.dataset.page==='libraryPage')renderLibrary();
-  if(btn.dataset.page==='drawPage')updateCount();
-}));
+document.querySelectorAll('.nav-tabs button').forEach(btn=>btn.addEventListener('click',()=>switchPage(btn.dataset.page)));
+document.getElementById('actorBack').addEventListener('click',()=>switchPage(prevPage==='actorPage'?'drawPage':prevPage));
+document.getElementById('actorRandomBtn').addEventListener('click',()=>{const name=document.getElementById('actorName').textContent;if(name)drawActor(name)});
 ['librarySearch','filterActress','filterFace','filterClothing'].forEach(id=>{
   document.getElementById(id).addEventListener(id==='librarySearch'||id==='filterFace'||id==='filterClothing'?'input':'change',renderLibrary);
 });
@@ -772,10 +935,10 @@ document.getElementById('addBtn').onclick=openAddDialog;
 document.getElementById('cancelAdd').onclick=()=>{editingCode=null;dlg.close()};
 document.getElementById('drawBtn').addEventListener('click',draw);
 document.getElementById('againBtn').addEventListener('click',draw);
-document.getElementById('resetWatchBtn').addEventListener('click',()=>{if(!confirm('确定清空全部观看统计？'))return;watchStats={};localStorage.setItem(KEY_WATCH,'{}');history.forEach(h=>{h.watched=false});localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory();renderWatchStats()});
+document.getElementById('resetWatchBtn').addEventListener('click',()=>{if(!confirm('确定清空全部观看统计？'))return;watchStats={};localStorage.setItem(KEY_WATCH,'{}');ensureDrawStats();drawStats.watchByMonth={};saveDrawStats();history.forEach(h=>{h.watched=false});localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory();renderWatchStats()});
 document.getElementById('clearHistoryBtn').addEventListener('click',()=>{if(!confirm('确定清空全部抽取历史？'))return;history=[];localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-initLibrary().then(()=>{pruneSeen();pruneCooldowns();updateCount();});renderHistory();renderWatchStats();updateUndoButton();refreshCooldown();document.getElementById('libSyncRow').classList.toggle('off',!syncFilter);
+ensureDrawStats();initLibrary().then(()=>{pruneSeen();pruneCooldowns();updateCount();renderActorPageIfOpen();});renderHistory();renderWatchStats();updateUndoButton();refreshCooldown();document.getElementById('libSyncRow').classList.toggle('off',!syncFilter);
 </script>
 </body>
 </html>
