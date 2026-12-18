@@ -27,6 +27,7 @@ h1{text-align:center;font-size:1.4rem;margin-bottom:4px;background:linear-gradie
 .filters button.active{background:var(--accent);border-color:var(--accent);color:#fff}
 .count{text-align:center;color:var(--muted);font-size:.8rem;margin-bottom:12px}
 .draw-btn{display:block;width:100%;padding:18px;font-size:1.15rem;font-weight:700;border:none;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;cursor:pointer;margin-bottom:20px;box-shadow:0 8px 24px rgba(255,77,109,.35)}
+.draw-lead{text-align:center;color:var(--muted);font-size:.85rem;margin-bottom:14px}
 .result{background:var(--card);border-radius:16px;padding:24px 20px;min-height:180px;display:none}
 .result.show{display:block;animation:fadeIn .3s ease}
 @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
@@ -49,10 +50,6 @@ h1{text-align:center;font-size:1.4rem;margin-bottom:4px;background:linear-gradie
 .history-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .history-title h3{margin:0}
 .history-title .h-clear{background:none;border:1px solid #333;color:var(--muted);border-radius:8px;padding:4px 10px;font-size:.75rem;cursor:pointer}
-.draw-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-.draw-toolbar .count{margin:0}
-.draw-toolbar label{font-size:.78rem;color:var(--muted);white-space:nowrap;cursor:pointer}
-.draw-toolbar .pool-actions{display:flex;align-items:center;gap:10px}
 .reset-btn{background:none;border:1px solid #333;color:var(--muted);border-radius:8px;padding:4px 10px;font-size:.75rem;cursor:pointer}
 .roll{background:var(--card);border:1px dashed #2f2f3d;border-radius:14px;padding:22px 16px;margin-bottom:14px;text-align:center;display:none}
 .roll.show{display:block}
@@ -96,6 +93,9 @@ h1{text-align:center;font-size:1.4rem;margin-bottom:4px;background:linear-gradie
 .tag-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .tag-chip.on .n{color:#ffe1e8}
 .tag-clear{font-size:.72rem;color:var(--accent);background:none;border:none;cursor:pointer;margin-left:auto;text-decoration:underline}
+.tag-more{align-self:center;padding:5px 10px;border-radius:14px;border:1px dashed #4a4a5e;background:none;color:var(--accent);font-size:.74rem;cursor:pointer}
+.tag-none{font-size:.72rem;color:#666}
+.tag-selected{display:none;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .lib-sync{margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .lib-sync label{font-size:.78rem;color:var(--text);display:flex;align-items:center;gap:6px;cursor:pointer}
 .lib-sync .sync-note{font-size:.72rem;color:var(--muted)}
@@ -150,26 +150,10 @@ button:active{opacity:.75}
   </div>
 
   <div id="drawPage" class="page active">
-    <div class="filters">
-      <button class="active" data-filter="all">全部</button>
-      <button data-filter="S">只抽 S</button>
-      <button data-filter="A">只抽 A</button>
-      <button data-filter="SA">S+A</button>
-      <button data-filter="pantyhose">黑丝/パンスト</button>
-      <button data-filter="ol">OL/女上司</button>
-    </div>
-    <div class="draw-toolbar">
-      <p class="count" id="poolCount"></p>
-      <div class="pool-actions">
-        <button class="reset-btn" id="resetSeenBtn" title="清空已抽记录，让所有作品重新进入池子">重置已抽</button>
-        <label><input type="checkbox" id="noRepeat" checked>不重复</label>
-        <label><input type="checkbox" id="equalMode">等概率</label>
-      </div>
-    </div>
+    <p class="draw-lead">不再纠结，一眼选中，即刻开冲！</p>
     <button class="draw-btn" id="drawBtn">立即开抽</button>
     <div class="roll" id="rollBox"><div class="roll-code" id="rollCode">？？？</div><div class="roll-hint" id="rollHint">正在抽选…</div></div>
     <div class="result" id="result">
-      <div class="rank-badge" id="rankBadge"></div>
       <div class="code" id="code"></div>
       <div class="actress" id="actress"></div>
       <div class="meta">
@@ -190,8 +174,6 @@ button:active{opacity:.75}
     <div class="library-heading"><h2>我的片库</h2><span style="color:var(--muted);font-size:.75rem">作品管理</span></div>
     <div class="library-stats">
       <div class="stat-card"><div class="stat-number" id="totalCount">0</div><div class="stat-label">全部作品</div></div>
-      <div class="stat-card"><div class="stat-number" id="sCount">0</div><div class="stat-label">S级作品</div></div>
-      <div class="stat-card"><div class="stat-number" id="aCount">0</div><div class="stat-label">A级作品</div></div>
     </div>
     <div class="library-tools">
       <input id="librarySearch" placeholder="搜索番号、演员、备注...">
@@ -204,18 +186,14 @@ button:active{opacity:.75}
       <div class="lib-sync on" id="libSyncRow"><label><input type="checkbox" id="syncToDraw" checked>用筛选结果抽签</label><span class="sync-note">筛好条件后，抽签页和“手气不错”只从匹配结果里抽</span></div>
       <div class="advanced-filters">
         <select id="filterActress"><option value="">全部演员</option></select>
-        <select id="filterRank">
-          <option value="">全部等级</option><option value="S">S级</option><option value="A">A级</option><option value="B">B级</option><option value="C">C级</option>
-        </select>
         <input id="filterFace" placeholder="按脸型筛选">
         <input id="filterClothing" placeholder="按服装/分类筛选">
       </div>
-      <div class="tag-title">按标签筛选（可多选，点击选中/取消）</div>
-      <div class="tag-group"><div class="tag-group-title">脸型气质</div><div class="tag-chips" id="faceTags"></div></div>
-      <div class="tag-group"><div class="tag-group-title">服装造型</div><div class="tag-chips" id="clothTags"></div></div>
-      <div class="tag-group"><div class="tag-group-title">备注标签（胸围/合集等）</div><div class="tag-chips" id="noteTags"></div></div>
+      <div class="tag-title">按题材标签筛选（可多选，点击选中/取消）</div>
+      <div class="tag-selected" id="jrSelectedTags"></div>
+      <div id="jrTagGroups"></div>
       <div class="filter-actions"><button id="clearFilters">清空筛选条件</button></div>
-      <div class="filter-hint">可同时设置多个条件；文字筛选支持部分匹配，例如输入“甜美”或“OL”。</div>
+      <div class="filter-hint">标签来自 JavRanking 片库探索；选中的标签要同时满足。输入框仍可按“甜美/OL”等文字模糊搜索。</div>
     </div>
     <div class="btn-random-row" style="display:flex;gap:8px;margin-bottom:12px">
       <button id="randomPickBtn" class="btn-random" style="flex:1">🎯 手气不错：从当前结果随机抽一部</button>
@@ -265,8 +243,8 @@ let LIBRARY=[...FALLBACK_DATA],filter='all',editingCode=null;
 let history=safeParse(localStorage.getItem(KEY_HISTORY),[]);
 let undoStack=safeParse(localStorage.getItem(KEY_UNDO),[]);
 let seenCodes=safeParse(localStorage.getItem(KEY_SEEN),[]);
-let noRepeat=localStorage.getItem(KEY_NOREPEAT)!=='0';
-let equalMode=localStorage.getItem(KEY_EQUAL)==='1';
+let noRepeat=true; // 固定：抽过的作品不再重复出现
+let equalMode=true; // 固定：每个候选作品等概率
 let watchStats=safeParse(localStorage.getItem(KEY_WATCH),{});
 let rolling=false;
 let favorites=safeParse(localStorage.getItem(KEY_FAV),[]).filter(x=>typeof x==='string');
@@ -326,8 +304,8 @@ async function initLibrary(){
 function isLibraryFiltering(){
   if(typeof document==='undefined')return false;
   const v=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
-  let any=!!(v('librarySearch')||v('filterActress')||v('filterRank')||v('filterFace')||v('filterClothing'));
-  if(!any&&typeof selectedFaceTags!=='undefined'&&(selectedFaceTags.size||selectedClothTags.size))any=true;
+  let any=!!(v('librarySearch')||v('filterActress')||v('filterFace')||v('filterClothing'));
+  if(!any&&typeof selectedTags!=='undefined'&&selectedTags.size)any=true;
   return any;
 }
 function getPool(){
@@ -351,8 +329,7 @@ function updateCount(){
   const extras=[];
   if(noRepeat){const seen=all.length-avail.length;if(seen>0)extras.push(`已抽过 ${seen} 部`)}
   if(cool>0)extras.push(`冷却中 ${cool} 部`);
-  document.getElementById('poolCount').textContent=(extras.length?`当前池子：${avail.length} 部（${extras.join('、')}）`:`当前池子：${avail.length} 部`)+` / 全部 ${LIBRARY.length} 部`;
-  const resetBtn=document.getElementById('resetSeenBtn');if(resetBtn)resetBtn.style.display=seenCodes.length?'':'none';
+  const pc=document.getElementById('poolCount');if(pc)pc.textContent=(extras.length?`当前池子：${avail.length} 部（${extras.join('、')}）`:`当前池子：${avail.length} 部`)+` / 全部 ${LIBRARY.length} 部`;
   updateStats();
 }
 function getCooldowns(){
@@ -414,7 +391,6 @@ function markSeen(code){if(!seenCodes.includes(code)){seenCodes.push(code);saveS
 function resetSeen(){seenCodes=[];saveSeen();updateCount();}
 function show(item){
   const box=document.getElementById('result');box.classList.remove('show');void box.offsetWidth;
-  const badge=document.getElementById('rankBadge');badge.textContent=item.rank||'-';badge.className='rank-badge rank-'+(item.rank||'C');
   document.getElementById('code').textContent=item.code;
   document.getElementById('actress').textContent=item.actress||'待核实';
   document.getElementById('face').textContent=item.face||'-';
@@ -489,8 +465,8 @@ function renderWatchStats(){
 }
 function updateStats(){
   document.getElementById('totalCount').textContent=LIBRARY.length;
-  document.getElementById('sCount').textContent=LIBRARY.filter(x=>x.rank==='S').length;
-  document.getElementById('aCount').textContent=LIBRARY.filter(x=>x.rank==='A').length;
+  const sc=document.getElementById('sCount');if(sc)sc.textContent=LIBRARY.filter(x=>x.rank==='S').length;
+  const ac=document.getElementById('aCount');if(ac)ac.textContent=LIBRARY.filter(x=>x.rank==='A').length;
 }
 function populateActressFilter(){
   const select=document.getElementById('filterActress'),current=select.value;
@@ -503,62 +479,74 @@ function parseFaceTags(face){const m=String(face||'').match(/（(.*?)）/);retur
 function parseClothTags(cloth){
   return [...new Set(String(cloth||'').split(/[、,，]/).map(x=>x.trim()).filter(Boolean).flatMap(t=>/^OL\//.test(t)?[t,'OL']:[t]))];
 }
-const FACE_ASPECT_MAP={
-  '清纯':['清纯'],'可爱':['可爱'],'甜美':['甜美'],'精致':['精致'],'性感':['性感'],'成熟':['成熟'],'优雅':['优雅'],'自然':['自然'],'色气':['色气'],'巨乳':['巨乳'],
-  '待核实':['待核实'],'待评估':['待评估']
-};
-const CLOTH_GROUP_RULES=[
-  ['OL/女上司',/OL|女上司|受付|秘书|不動産|先輩/],
-  ['黒丝/パンスト',/パンスト|黒丝|黑丝|ニーハイ|丝袜|过膝袜/],
-  ['制服/学生',/制服|学生/],
-  ['人妻装',/人妻/],
-  ['女仆',/女仆/],
-  ['泳装',/泳装|比基尼/],
-  ['和服',/和服|浴衣/]
-];
-const NOTE_TAGS=[
-  ['D杯左右',/D杯|D左右/],
-  ['巨乳偏大',/巨乳偏大|偏大/],
-  ['C-D杯',/C-D杯/],
-  ['多人合集',/多人合集|合集/],
-  ['素人/待核实',/素人|待核实/],
-  ['改过名',/旧名|现名/]
-];
-function noteTagsOf(item){const n=String(item.note||'');return NOTE_TAGS.filter(([,re])=>re.test(n)).map(([t])=>t)}
-function collectTags(){
-  const f={},c={},n={};
-  LIBRARY.forEach(x=>{parseFaceTags(x.face).forEach(t=>f[t]=(f[t]||0)+1);parseClothTags(x.clothing).forEach(t=>c[t]=(c[t]||0)+1);noteTagsOf(x).forEach(t=>n[t]=(n[t]||0)+1)});
-  return {face:Object.keys(f).sort((a,b)=>f[b]-f[a]),cloth:Object.keys(c).sort((a,b)=>c[b]-c[a]),note:Object.keys(n).sort((a,b)=>n[b]-n[a])};
+const JR_TAGS={"theme": {"label": "题材主题", "tags": ["多人群交", "痴女主动", "素人", "人妻出轨", "素人纪实", "主觀視角", "剧情向", "出轨偷情", "私拍纪实", "出道单作", "VR", "无码", "近亲禁忌", "纪录片风格", "原作改编", "轮奸", "百合女同", "企划设定", "偷窥探秘", "绿帽NTR", "催情春药", "3P三人行", "街头搭讪", "小恶魔属性", "两女一男", "双女优合演", "纯爱恋爱", "多男对一女", "运动健身", "恶作剧搞怪", "情景妄想", "痴女调教男", "倒追逆推", "傲娇性格", "女王S属性", "催眠洗脑", "烂醉捡尸", "破处见红", "跨种族", "动作打斗", "舞蹈跳舞", "两男一女", "搞笑恶搞", "暗黑重口", "科幻未来", "触手", "海外作品", "无码步兵", "二次元动漫", "复古怀旧", "直播互动", "唯美感官", "惊悚恐怖", "古装时代剧"]}, "outfit": {"label": "服装造型", "tags": ["角色扮演", "情趣玩具", "职业制服", "丝袜连裤袜", "和服浴衣", "学生制服", "死库水泳装", "性感内衣", "迷你短裙", "泳装", "眼镜娘", "洛丽塔洋装", "高跟鞋", "和服丧服", "水手服", "运动体操服", "兔女郎", "高筒长靴", "暴露情趣服", "渔网袜", "紧身显身材", "紧身连体衣", "裸体围裙", "全裸暴露", "扩阴特写", "真空无内裤", "真空无胸罩", "面具蒙面", "猫耳娘", "湿身透视", "旗袍装扮", "短裙裙底", "婚纱礼服", "比基尼", "绑腿过膝袜", "泡泡袜", "蕾丝薄纱", "体育服扮演", "芭蕾舞服", "萝莉扮演", "吊带吊袜带", "情趣警察", "性感背心"]}, "role": {"label": "身份角色", "tags": ["人妻少妇", "熟女", "姐姐", "女高中生", "OL职场", "女教师", "偶像艺人", "辣妹", "女大学生", "模特写真", "风俗女郎", "护士医者", "妹妹", "女仆女佣", "迎宾接待", "处男破处", "母亲熟女", "女检察官", "女秘书", "女主播", "空姐", "千金大小姐", "未亡人寡妇", "伪娘TS", "赛车女郎", "旅店老板娘", "清纯邻家", "女服务员", "孕妇怀孕", "老头爷爷", "姐妹", "战斗女英雄", "养女女儿", "女主角", "明星脸", "展台女郎", "女忍者", "乘务员车掌", "女子格斗家", "妈妈的朋友", "女祭司巫女", "修女禁欲"]}, "action": {"label": "动作玩法", "tags": ["中出", "口交", "女上位/骑乘", "潮吹", "乳交", "手淫", "颜射", "接吻", "颜射吞精", "淫语", "69体位", "后庭肛交", "手交", "后入", "手指插入", "香汗", "舔阴", "精油按摩", "足交", "无套性交", "绝顶高潮", "射精", "反向骑乘", "深喉深入", "骑脸", "站立体位", "名器美穴", "打桩抽插", "灌肠清洁", "二穴同入", "颜射口爆", "舔舐", "唾液调教", "拳交重口", "娇喘浪叫", "舔肛", "传统体位", "打屁股", "M字开腿", "前后夹击"]}, "body": {"label": "身材外貌", "tags": ["巨乳", "美少女", "苗条", "美乳", "美臀", "白虎无毛", "美腿", "高颜值", "雪白肤色", "巨根大器", "高挑身材", "贫乳", "丰满微胖", "娇小身材", "魔鬼身材", "黑人演员", "娇小萝莉", "肌肉猛男", "小麦肤色", "欧美白人", "金发", "混血美女", "棕褐发色", "短发", "童颜", "浓密阴毛", "修剪阴毛", "欧美混血", "红发", "比基尼晒痕", "卷发发型"]}, "fetish": {"label": "癖好调教", "tags": ["凌辱调教", "束缚捆绑", "强制凌辱", "SM调教", "精油润滑", "羞耻露出", "恋乳癖", "放尿圣水", "特殊恋物", "受虐男", "密室监禁", "性奴调教", "痴汉骚扰", "年下小鲜肉", "母乳出奶", "日式绳缚", "激烈粗暴", "受虐M女", "失禁圣水", "残酷硬核", "重口排泄", "当众露出", "人体盛料理", "深度拘束道具", "纹身穿孔"]}, "scene": {"label": "场景地点", "tags": ["美容沙龙", "户外露出", "校园题材", "共浴洗澡", "办公室情景", "泡泡浴风俗", "温泉旅馆", "痴漢", "车震野战", "旅行度假", "车站野战", "公共场所露出", "浴室激战", "餐厅包厢"]}};
+const JR_TAG_RULES={"巨乳": "巨乳", "美乳": "D杯|C-D杯|D左右", "美少女": "清纯|可爱|甜美", "苗条": "苗条", "美腿": "美腿|长腿", "高颜值": "精致|甜美|清纯", "童颜": "童颜", "人妻少妇": "人妻", "熟女": "成熟|人妻", "OL职场": "OL|女上司|秘书|受付|不動産|先輩", "女秘书": "秘书", "女教师": "教师", "女仆女佣": "女仆", "丝袜连裤袜": "パンスト|黑丝|黒丝|丝袜|过膝袜|ニーハイ", "学生制服": "制服|学生", "水手服": "学生|制服", "泳装": "泳装", "比基尼": "比基尼", "和服浴衣": "和服|浴衣", "职业制服": "制服|OL", "高筒长靴": "高筒|长靴", "高跟鞋": "高跟鞋", "眼镜娘": "眼镜", "兔女郎": "兔女郎", "裸体围裙": "围裙", "紧身连体衣": "紧身", "旗袍装扮": "旗袍", "婚纱礼服": "婚纱", "角色扮演": "角色扮演|角色", "情趣玩具": "玩具", "淫语": "淫语", "素人": "素人", "剧情向": "剧情", "无码": "无码", "主观视角": "主观", "纯爱恋爱": "纯爱|恋爱", "人妻出轨": "人妻出轨|出轨", "出轨偷情": "出轨|偷情", "素人纪实": "素人|纪实", "风俗女郎": "风俗", "泡泡浴风俗": "泡泡浴", "温泉旅馆": "温泉", "多人合集": "合集|多人类", "多人": "多人合集", "3P三人行": "3P|合集", "双女优合演": "双女优|合集", "多人群交": "多人|合集", "姐妹": "姐妹", "清纯邻家": "清纯|邻家", "美臀": "美臀", "美背": "美背", "雪白肤色": "雪白", "丰满微胖": "微胖", "娇小身材": "娇小", "巨根大器": "巨根", "肌肉猛男": "肌肉", "金发": "金发", "混血美女": "混血", "短发": "短发", "明星脸": "明星", "痴女主动": "痴女", "绿帽NTR": "NTR", "办公室情景": "办公室|OL", "校园题材": "校园|学生", "共浴洗澡": "共浴|洗澡", "车震野战": "车震|野战", "公共场所露出": "露出|公共场所", "户外露出": "户外|露出", "车站野战": "车站", "旅行度假": "旅行|度假"};
+const TAG_DIMS=['theme','outfit','role','action','body','fetish','scene'];
+const JR_FACE=JR_TAGS.body.tags.concat(JR_TAGS.role.tags);
+function tagTextOf(it){return [it.code,it.actress,it.face,it.clothing,it.note].map(x=>String(x||'').toUpperCase()).join(' ')}
+function matchTagRaw(it,raw){
+  const up=String(raw||'').toUpperCase();
+  if(!up)return false;
+  if(tagTextOf(it).includes(up))return true;
+  const rule=JR_TAG_RULES[raw];
+  if(rule&&new RegExp(rule).test(tagTextOf(it)))return true;
+  return false;
 }
-let selectedFaceTags=new Set(),selectedClothTags=new Set(),selectedNoteTags=new Set();
+function itemHasTag(it,raw){return matchTagRaw(it,raw)}
+function itemTagList(it){
+  const out=[];
+  TAG_DIMS.forEach(d=>{JR_TAGS[d].tags.forEach(t=>{if(itemHasTag(it,t))out.push(t)})});
+  return [...new Set(out)];
+}
+let selectedTags=new Set();
+let tagExpanded=false;
+function tagCounts(){
+  const counts={};
+  LIBRARY.forEach(it=>{const seen=new Set();
+    TAG_DIMS.forEach(d=>JR_TAGS[d].tags.forEach(t=>{if(!seen.has(t)&&itemHasTag(it,t)){seen.add(t);counts[t]=(counts[t]||0)+1}}));
+  });
+  return counts;
+}
 function renderTagChips(){
-  const {face,cloth,note}=collectTags();
-  const draw=(id,tags,sel)=>{
-    const box=document.getElementById(id);if(!box)return;box.replaceChildren();
-    tags.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='tag-chip'+(sel.has(t)?' on':'');b.textContent=t;const n=document.createElement('span');n.className='n';n.textContent=sel.has(t)?'×':'';b.appendChild(n);
-      b.onclick=()=>{if(sel.has(t))sel.delete(t);else sel.add(t);renderTagChips();renderLibrary()};box.appendChild(b)});
-  };
-  draw('faceTags',face,selectedFaceTags);draw('clothTags',cloth,selectedClothTags);draw('noteTags',note,selectedNoteTags);
+  const counts=tagCounts();
+  const box=document.getElementById('jrTagGroups');if(!box)return;box.replaceChildren();
+  TAG_DIMS.forEach(d=>{
+    const list=JR_TAGS[d].tags;
+    const shown=tagExpanded?list:list.filter(t=>(counts[t]||0)>0);
+    const group=document.createElement('div');group.className='tag-group';
+    const title=document.createElement('div');title.className='tag-group-title';title.textContent=JR_TAGS[d].label;group.appendChild(title);
+    const chips=document.createElement('div');chips.className='tag-chips';
+    if(!shown.length){const e=document.createElement('span');e.className='tag-none';e.textContent='（暂无匹配）';chips.appendChild(e)}
+    shown.forEach(t=>{
+      const b=document.createElement('button');b.type='button';b.className='tag-chip'+(selectedTags.has(t)?' on':'');
+      b.dataset.tag=t;b.textContent=t;
+      const n=document.createElement('span');n.className='n';n.textContent=counts[t]?counts[t]:'';
+      b.appendChild(n);
+      b.onclick=()=>{if(selectedTags.has(t))selectedTags.delete(t);else selectedTags.add(t);renderTagChips();renderLibrary()};
+      chips.appendChild(b);
+    });
+    if(!tagExpanded&&d==='theme'){
+      const more=document.createElement('button');more.type='button';more.id='jrTagMore';more.className='tag-more';more.textContent='展开全部 '+JR_TAGS.theme.tags.length+' 个题材';more.onclick=()=>{tagExpanded=true;renderTagChips()};chips.appendChild(more);
+    }
+    group.appendChild(chips);box.appendChild(group);
+  });
+  // selected tags summary
+  const sel=document.getElementById('jrSelectedTags');
+  if(sel){sel.replaceChildren();selectedTags.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='tag-chip on';b.textContent=t+' ×';b.onclick=()=>{selectedTags.delete(t);renderTagChips();renderLibrary()};sel.appendChild(b)});sel.style.display=selectedTags.size?'flex':'none'}
 }
+function tagMatches(it){for(const t of selectedTags){if(!itemHasTag(it,t))return false}return true}
 function getFilteredLibrary(){
   const search=document.getElementById('librarySearch').value.trim().toLowerCase();
   const actress=document.getElementById('filterActress').value;
-  const rank=document.getElementById('filterRank').value;
   const face=document.getElementById('filterFace').value.trim().toLowerCase();
   const clothing=document.getElementById('filterClothing').value.trim().toLowerCase();
   return LIBRARY.filter(item=>{
     const fields=[item.code,item.actress,item.note,item.face,item.clothing].map(x=>String(x||'').toLowerCase());
     const matchSearch=!search||fields.some(x=>x.includes(search));
     const matchActress=!actress||(item.actress||'').trim()===actress;
-    const matchRank=!rank||item.rank===rank;
-    const matchFace=!face||String(item.face||'').toLowerCase().includes(face);
-    const matchClothing=!clothing||String(item.clothing||'').toLowerCase().includes(clothing);
-    const ft=parseFaceTags(item.face),ct=parseClothTags(item.clothing);
-    const matchFTags=[...selectedFaceTags].every(t=>ft.includes(t));
-    const matchCTags=[...selectedClothTags].every(t=>ct.includes(t));
-    const nt=noteTagsOf(item);
-    const matchNTags=[...selectedNoteTags].every(t=>nt.includes(t));
-    return matchSearch&&matchActress&&matchRank&&matchFace&&matchClothing&&matchFTags&&matchCTags&&matchNTags;
+    const matchFace=!face||tagTextOf(item).toLowerCase().includes(face);
+    const matchClothing=!clothing||tagTextOf(item).toLowerCase().includes(clothing);
+    return matchSearch&&matchActress&&matchFace&&matchClothing&&tagMatches(item);
   });
 }
 function toggleFavorite(code){
@@ -683,7 +671,7 @@ document.querySelectorAll('.nav-tabs button').forEach(btn=>btn.addEventListener(
   if(btn.dataset.page==='libraryPage')renderLibrary();
   if(btn.dataset.page==='drawPage')updateCount();
 }));
-['librarySearch','filterActress','filterRank','filterFace','filterClothing'].forEach(id=>{
+['librarySearch','filterActress','filterFace','filterClothing'].forEach(id=>{
   document.getElementById(id).addEventListener(id==='librarySearch'||id==='filterFace'||id==='filterClothing'?'input':'change',renderLibrary);
 });
 document.getElementById('librarySort').addEventListener('change',()=>{if(document.getElementById('librarySort').value==='random'){randomPickFromCurrent();document.getElementById('librarySort').value='default';return}renderLibrary()});
@@ -693,27 +681,17 @@ document.getElementById('randomPickBtn').addEventListener('click',randomPickFrom
 document.getElementById('clearFilters').onclick=()=>{
   document.getElementById('librarySearch').value='';
   document.getElementById('filterActress').value='';
-  document.getElementById('filterRank').value='';
   document.getElementById('filterFace').value='';
   document.getElementById('filterClothing').value='';
-  selectedFaceTags.clear();selectedClothTags.clear();selectedNoteTags.clear();
+  selectedTags.clear();
   renderLibrary();
 };
 document.getElementById('undoBtn').onclick=undoLast;
 document.getElementById('addBtn').onclick=openAddDialog;
 document.getElementById('cancelAdd').onclick=()=>{editingCode=null;dlg.close()};
-document.querySelectorAll('.filters button').forEach(btn=>btn.addEventListener('click',()=>{
-  document.querySelectorAll('.filters button').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');filter=btn.dataset.filter;updateCount();
-}));
 document.getElementById('drawBtn').addEventListener('click',draw);
 document.getElementById('againBtn').addEventListener('click',draw);
-document.getElementById('noRepeat').checked=noRepeat;
-document.getElementById('equalMode').checked=equalMode;
-document.getElementById('equalMode').addEventListener('change',e=>{equalMode=e.target.checked;localStorage.setItem(KEY_EQUAL,equalMode?'1':'0');updateCount()});
 document.getElementById('resetWatchBtn').addEventListener('click',()=>{if(!confirm('确定清空全部观看统计？'))return;watchStats={};localStorage.setItem(KEY_WATCH,'{}');history.forEach(h=>{h.watched=false});localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory();renderWatchStats()});
-document.getElementById('noRepeat').addEventListener('change',e=>{noRepeat=e.target.checked;localStorage.setItem(KEY_NOREPEAT,noRepeat?'1':'0');updateCount()});
-document.getElementById('resetSeenBtn').addEventListener('click',()=>{if(confirm('重置后所有作品都会重新进入抽取池，确定吗？'))resetSeen()});
 document.getElementById('clearHistoryBtn').addEventListener('click',()=>{if(!confirm('确定清空全部抽取历史？'))return;history=[];localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 initLibrary().then(()=>{pruneSeen();pruneCooldowns();updateCount();});renderHistory();renderWatchStats();updateUndoButton();refreshCooldown();document.getElementById('libSyncRow').classList.toggle('off',!syncFilter);
