@@ -96,6 +96,22 @@ h1{text-align:center;font-size:1.4rem;margin-bottom:4px;background:linear-gradie
 .tag-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .tag-chip.on .n{color:#ffe1e8}
 .tag-clear{font-size:.72rem;color:var(--accent);background:none;border:none;cursor:pointer;margin-left:auto;text-decoration:underline}
+.lib-sync{margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lib-sync label{font-size:.78rem;color:var(--text);display:flex;align-items:center;gap:6px;cursor:pointer}
+.lib-sync .sync-note{font-size:.72rem;color:var(--muted)}
+.lib-sync.off{opacity:.6}
+.btn-random{background:#2a2a35;border:1px solid #333;color:var(--text);padding:8px 12px;border-radius:10px;font-size:.8rem;cursor:pointer}
+.btn-random:disabled{opacity:.45;cursor:not-allowed}
+.fav-btn{color:#ffd166;background:none;border:1px solid #4a3f22;border-radius:8px;padding:6px 10px;font-size:.8rem;cursor:pointer;line-height:1}
+.fav-btn.on{background:#4a3f22;border-color:#ffd166}
+.df-title{display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px}
+.df-title h3{font-size:.9rem;color:var(--muted)}
+.df-list{display:flex;flex-wrap:wrap;gap:8px}
+.df-item{background:var(--card);border:1px solid #3a3a4a;border-radius:10px;padding:8px 10px;font-size:.82rem;display:flex;align-items:center;gap:6px}
+.df-item a{color:var(--accent);text-decoration:none}
+.df-x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:.78rem;padding:0 2px}
+.df-x:hover{color:var(--accent)}
+.df-empty{color:#666;font-size:.8rem}
 .library-stats{display:flex;gap:8px;margin-bottom:14px}
 .stat-card{flex:1;background:var(--card);border-radius:10px;padding:12px 5px;text-align:center}
 .stat-number{font-size:1.2rem;font-weight:800;color:var(--accent)}
@@ -180,11 +196,12 @@ button:active{opacity:.75}
     <div class="library-tools">
       <input id="librarySearch" placeholder="搜索番号、演员、备注...">
       <select id="librarySort">
-        <option value="default">默认排序</option><option value="code">番号排序</option><option value="actress">演员排序</option><option value="rank">等级排序</option>
+        <option value="default">默认排序</option><option value="code">番号排序</option><option value="actress">演员排序</option><option value="rank">等级排序</option><option value="random">手气不错</option>
       </select>
     </div>
     <div class="advanced-panel">
       <div class="advanced-title"><span>高级筛选</span><span id="filterResultCount" style="color:var(--muted);font-weight:400"></span></div>
+      <div class="lib-sync on" id="libSyncRow"><label><input type="checkbox" id="syncToDraw" checked>用筛选结果抽签</label><span class="sync-note">筛好条件后，抽签页和“手气不错”只从匹配结果里抽</span></div>
       <div class="advanced-filters">
         <select id="filterActress"><option value="">全部演员</option></select>
         <select id="filterRank">
@@ -196,10 +213,16 @@ button:active{opacity:.75}
       <div class="tag-title">按标签筛选（可多选，点击选中/取消）</div>
       <div class="tag-group"><div class="tag-group-title">脸型气质</div><div class="tag-chips" id="faceTags"></div></div>
       <div class="tag-group"><div class="tag-group-title">服装造型</div><div class="tag-chips" id="clothTags"></div></div>
+      <div class="tag-group"><div class="tag-group-title">备注标签（胸围/合集等）</div><div class="tag-chips" id="noteTags"></div></div>
       <div class="filter-actions"><button id="clearFilters">清空筛选条件</button></div>
       <div class="filter-hint">可同时设置多个条件；文字筛选支持部分匹配，例如输入“甜美”或“OL”。</div>
     </div>
+    <div class="btn-random-row" style="display:flex;gap:8px;margin-bottom:12px">
+      <button id="randomPickBtn" class="btn-random" style="flex:1">🎯 手气不错：从当前结果随机抽一部</button>
+    </div>
     <div id="libraryList"></div>
+    <div class="df-title"><h3>⭐ 收藏清单</h3><span id="favCount" style="color:var(--muted);font-size:.72rem"></span></div>
+    <div class="df-list" id="favList"></div>
     <div class="library-footer">数据保存在当前浏览器 · 请定期导出备份</div>
   </div>
 </div>
@@ -234,6 +257,8 @@ const KEY_NOREPEAT='av_no_repeat';
 const KEY_EQUAL='av_equal_mode';
 const KEY_COOLDOWN='av_item_cooldown';
 const KEY_WATCH='av_watch_stats';
+const KEY_FAV='av_favorites_v1';
+const KEY_SYNC='av_sync_filter';
 const COOLDOWN_MS=5*60*1000; // 同一部作品抽到后，这么久之内不会再抽到
 const ROLL_MS=1100;
 let LIBRARY=[...FALLBACK_DATA],filter='all',editingCode=null;
@@ -244,6 +269,8 @@ let noRepeat=localStorage.getItem(KEY_NOREPEAT)!=='0';
 let equalMode=localStorage.getItem(KEY_EQUAL)==='1';
 let watchStats=safeParse(localStorage.getItem(KEY_WATCH),{});
 let rolling=false;
+let favorites=safeParse(localStorage.getItem(KEY_FAV),[]).filter(x=>typeof x==='string');
+let syncFilter=localStorage.getItem(KEY_SYNC)!=='0';
 const dlg=document.getElementById('addDialog');
 
 function safeParse(value,fallback){try{return value?JSON.parse(value):fallback}catch(e){return fallback}}
@@ -296,8 +323,16 @@ async function initLibrary(){
   LIBRARY=mergeByCode(base,getCustom());
   updateCount();renderLibrary();updateUndoButton();
 }
+function isLibraryFiltering(){
+  if(typeof document==='undefined')return false;
+  const v=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+  let any=!!(v('librarySearch')||v('filterActress')||v('filterRank')||v('filterFace')||v('filterClothing'));
+  if(!any&&typeof selectedFaceTags!=='undefined'&&(selectedFaceTags.size||selectedClothTags.size))any=true;
+  return any;
+}
 function getPool(){
-  return LIBRARY.filter(item=>{
+  const base=syncFilter&&isLibraryFiltering()?getFilteredLibrary():LIBRARY;
+  return base.filter(item=>{
     if(filter==='all')return true;
     if(filter==='S')return item.rank==='S';
     if(filter==='A')return item.rank==='A';
@@ -468,20 +503,42 @@ function parseFaceTags(face){const m=String(face||'').match(/（(.*?)）/);retur
 function parseClothTags(cloth){
   return [...new Set(String(cloth||'').split(/[、,，]/).map(x=>x.trim()).filter(Boolean).flatMap(t=>/^OL\//.test(t)?[t,'OL']:[t]))];
 }
+const FACE_ASPECT_MAP={
+  '清纯':['清纯'],'可爱':['可爱'],'甜美':['甜美'],'精致':['精致'],'性感':['性感'],'成熟':['成熟'],'优雅':['优雅'],'自然':['自然'],'色气':['色气'],'巨乳':['巨乳'],
+  '待核实':['待核实'],'待评估':['待评估']
+};
+const CLOTH_GROUP_RULES=[
+  ['OL/女上司',/OL|女上司|受付|秘书|不動産|先輩/],
+  ['黒丝/パンスト',/パンスト|黒丝|黑丝|ニーハイ|丝袜|过膝袜/],
+  ['制服/学生',/制服|学生/],
+  ['人妻装',/人妻/],
+  ['女仆',/女仆/],
+  ['泳装',/泳装|比基尼/],
+  ['和服',/和服|浴衣/]
+];
+const NOTE_TAGS=[
+  ['D杯左右',/D杯|D左右/],
+  ['巨乳偏大',/巨乳偏大|偏大/],
+  ['C-D杯',/C-D杯/],
+  ['多人合集',/多人合集|合集/],
+  ['素人/待核实',/素人|待核实/],
+  ['改过名',/旧名|现名/]
+];
+function noteTagsOf(item){const n=String(item.note||'');return NOTE_TAGS.filter(([,re])=>re.test(n)).map(([t])=>t)}
 function collectTags(){
-  const f={},c={};
-  LIBRARY.forEach(x=>{parseFaceTags(x.face).forEach(t=>f[t]=(f[t]||0)+1);parseClothTags(x.clothing).forEach(t=>c[t]=(c[t]||0)+1)});
-  return {face:Object.keys(f).sort((a,b)=>f[b]-f[a]),cloth:Object.keys(c).sort((a,b)=>c[b]-c[a])};
+  const f={},c={},n={};
+  LIBRARY.forEach(x=>{parseFaceTags(x.face).forEach(t=>f[t]=(f[t]||0)+1);parseClothTags(x.clothing).forEach(t=>c[t]=(c[t]||0)+1);noteTagsOf(x).forEach(t=>n[t]=(n[t]||0)+1)});
+  return {face:Object.keys(f).sort((a,b)=>f[b]-f[a]),cloth:Object.keys(c).sort((a,b)=>c[b]-c[a]),note:Object.keys(n).sort((a,b)=>n[b]-n[a])};
 }
-let selectedFaceTags=new Set(),selectedClothTags=new Set();
+let selectedFaceTags=new Set(),selectedClothTags=new Set(),selectedNoteTags=new Set();
 function renderTagChips(){
-  const {face,cloth}=collectTags();
+  const {face,cloth,note}=collectTags();
   const draw=(id,tags,sel)=>{
     const box=document.getElementById(id);if(!box)return;box.replaceChildren();
     tags.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='tag-chip'+(sel.has(t)?' on':'');b.textContent=t;const n=document.createElement('span');n.className='n';n.textContent=sel.has(t)?'×':'';b.appendChild(n);
       b.onclick=()=>{if(sel.has(t))sel.delete(t);else sel.add(t);renderTagChips();renderLibrary()};box.appendChild(b)});
   };
-  draw('faceTags',face,selectedFaceTags);draw('clothTags',cloth,selectedClothTags);
+  draw('faceTags',face,selectedFaceTags);draw('clothTags',cloth,selectedClothTags);draw('noteTags',note,selectedNoteTags);
 }
 function getFilteredLibrary(){
   const search=document.getElementById('librarySearch').value.trim().toLowerCase();
@@ -499,8 +556,35 @@ function getFilteredLibrary(){
     const ft=parseFaceTags(item.face),ct=parseClothTags(item.clothing);
     const matchFTags=[...selectedFaceTags].every(t=>ft.includes(t));
     const matchCTags=[...selectedClothTags].every(t=>ct.includes(t));
-    return matchSearch&&matchActress&&matchRank&&matchFace&&matchClothing&&matchFTags&&matchCTags;
+    const nt=noteTagsOf(item);
+    const matchNTags=[...selectedNoteTags].every(t=>nt.includes(t));
+    return matchSearch&&matchActress&&matchRank&&matchFace&&matchClothing&&matchFTags&&matchCTags&&matchNTags;
   });
+}
+function toggleFavorite(code){
+  if(favorites.includes(code))favorites=favorites.filter(c=>c!==code);else favorites.unshift(code);
+  localStorage.setItem(KEY_FAV,JSON.stringify(favorites));
+  renderLibrary();
+}
+function renderFavorites(){
+  const box=document.getElementById('favList');if(!box)return;box.replaceChildren();
+  const items=favorites.map(c=>LIBRARY.find(x=>x.code===c)).filter(Boolean);
+  const cnt=document.getElementById('favCount');if(cnt)cnt.textContent=items.length?`${items.length} 部`:'';
+  if(!items.length){const e=document.createElement('div');e.className='df-empty';e.textContent='还没有收藏：在作品卡片上点「☆ 收藏」加入';box.appendChild(e);return}
+  items.forEach(item=>{
+    const w=document.createElement('div');w.className='df-item';
+    const a=document.createElement('a');a.href=item.link||`https://missav.ws/search/${encodeURIComponent(item.code)}`;a.target='_blank';a.rel='noopener';a.textContent=item.code+' · '+(item.actress||'');
+    const x=document.createElement('button');x.className='df-x';x.type='button';x.title='移出收藏';x.textContent='✕';x.onclick=()=>toggleFavorite(item.code);
+    w.append(a,x);box.appendChild(w);
+  });
+}
+function randomPickFromCurrent(){
+  const items=getFilteredLibrary();if(!items.length)return alert('当前筛选下没有作品');
+  const item=items[Math.floor(Math.random()*items.length)];
+  document.querySelector('.nav-tabs [data-page="drawPage"]').click();
+  markSeen(item.code);setItemCooldown(item.code);pushHistory(item);
+  show(item);
+  document.getElementById('result').scrollIntoView&&document.getElementById('result').scrollIntoView({behavior:'smooth',block:'center'});
 }
 function renderLibrary(){
   const list=document.getElementById('libraryList'),sort=document.getElementById('librarySort').value;
@@ -508,7 +592,7 @@ function renderLibrary(){
   if(sort==='code')items.sort((a,b)=>normalize(a.code).localeCompare(normalize(b.code)));
   if(sort==='actress')items.sort((a,b)=>(a.actress||'').localeCompare(b.actress||''));
   if(sort==='rank'){const order={S:1,A:2,B:3,C:4};items.sort((a,b)=>(order[a.rank]||5)-(order[b.rank]||5))}
-  updateStats();populateActressFilter();renderTagChips();
+  updateStats();populateActressFilter();renderTagChips();renderFavorites();
   document.getElementById('filterResultCount').textContent=`匹配 ${items.length} / ${LIBRARY.length}`;
   list.replaceChildren();
   if(!items.length){const empty=document.createElement('div');empty.className='empty-library';empty.textContent=LIBRARY.length?'没有找到符合条件的作品':'片库还是空的，点击上方添加番号';list.appendChild(empty);return}
@@ -521,10 +605,12 @@ function renderLibrary(){
     [['演员',item.actress||'待核实'],['服装',item.clothing||'-'],['脸型',item.face||'-'],['备注',item.note||'-']].forEach(([label,value])=>{const line=document.createElement('div');line.textContent=`${label}：${value}`;info.appendChild(line)});
     const actions=document.createElement('div');actions.className='library-actions';
     const view=document.createElement('button');view.className='view-btn';view.textContent='查看作品';view.onclick=()=>window.open(item.link||`https://missav.ws/search/${encodeURIComponent(item.code)}`,'_blank','noopener');
+    const fav=document.createElement('button');fav.className='fav-btn'+(favorites.includes(item.code)?' on':'');fav.textContent=favorites.includes(item.code)?'★ 已收藏':'☆ 收藏';fav.title='加入/移出收藏清单';fav.onclick=()=>toggleFavorite(item.code);
     const edit=document.createElement('button');edit.textContent='编辑';edit.onclick=()=>editLibraryItem(item.code);
     const del=document.createElement('button');del.className='delete-btn';del.textContent='删除';del.onclick=()=>deleteLibraryItem(item.code);
-    actions.append(view,edit,del);card.append(top,info,actions);list.appendChild(card);
+    actions.append(fav,view,edit,del);card.append(top,info,actions);list.appendChild(card);
   });
+  if(syncFilter)updateCount();
 }
 function openAddDialog(){
   editingCode=null;document.getElementById('addForm').reset();
@@ -595,18 +681,22 @@ document.querySelectorAll('.nav-tabs button').forEach(btn=>btn.addEventListener(
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   btn.classList.add('active');document.getElementById(btn.dataset.page).classList.add('active');
   if(btn.dataset.page==='libraryPage')renderLibrary();
+  if(btn.dataset.page==='drawPage')updateCount();
 }));
 ['librarySearch','filterActress','filterRank','filterFace','filterClothing'].forEach(id=>{
   document.getElementById(id).addEventListener(id==='librarySearch'||id==='filterFace'||id==='filterClothing'?'input':'change',renderLibrary);
 });
-document.getElementById('librarySort').addEventListener('change',renderLibrary);
+document.getElementById('librarySort').addEventListener('change',()=>{if(document.getElementById('librarySort').value==='random'){randomPickFromCurrent();document.getElementById('librarySort').value='default';return}renderLibrary()});
+document.getElementById('syncToDraw').checked=syncFilter;
+document.getElementById('syncToDraw').addEventListener('change',e=>{syncFilter=e.target.checked;localStorage.setItem(KEY_SYNC,syncFilter?'1':'0');document.getElementById('libSyncRow').classList.toggle('off',!syncFilter);updateCount()});
+document.getElementById('randomPickBtn').addEventListener('click',randomPickFromCurrent);
 document.getElementById('clearFilters').onclick=()=>{
   document.getElementById('librarySearch').value='';
   document.getElementById('filterActress').value='';
   document.getElementById('filterRank').value='';
   document.getElementById('filterFace').value='';
   document.getElementById('filterClothing').value='';
-  selectedFaceTags.clear();selectedClothTags.clear();
+  selectedFaceTags.clear();selectedClothTags.clear();selectedNoteTags.clear();
   renderLibrary();
 };
 document.getElementById('undoBtn').onclick=undoLast;
@@ -626,7 +716,7 @@ document.getElementById('noRepeat').addEventListener('change',e=>{noRepeat=e.tar
 document.getElementById('resetSeenBtn').addEventListener('click',()=>{if(confirm('重置后所有作品都会重新进入抽取池，确定吗？'))resetSeen()});
 document.getElementById('clearHistoryBtn').addEventListener('click',()=>{if(!confirm('确定清空全部抽取历史？'))return;history=[];localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-initLibrary().then(()=>{pruneSeen();pruneCooldowns();updateCount();});renderHistory();renderWatchStats();updateUndoButton();refreshCooldown();
+initLibrary().then(()=>{pruneSeen();pruneCooldowns();updateCount();});renderHistory();renderWatchStats();updateUndoButton();refreshCooldown();document.getElementById('libSyncRow').classList.toggle('off',!syncFilter);
 </script>
 </body>
 </html>
