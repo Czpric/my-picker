@@ -1,0 +1,9 @@
+{
+  "name": "今晚冲哪个 · 我的AV库",
+  "short_name": "今晚冲哪个",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f0f12",
+  "theme_color": "#0f0f12",
+  "icons": []
+}
