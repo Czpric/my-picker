@@ -28,6 +28,8 @@ h1{text-align:center;font-size:1.4rem;margin-bottom:4px;background:linear-gradie
 .count{text-align:center;color:var(--muted);font-size:.8rem;margin-bottom:12px}
 .draw-btn{display:block;width:100%;padding:18px;font-size:1.15rem;font-weight:700;border:none;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;cursor:pointer;margin-bottom:20px;box-shadow:0 8px 24px rgba(255,77,109,.35)}
 .draw-lead{text-align:center;color:var(--muted);font-size:.85rem;margin-bottom:14px}
+.result-cover{width:100%;max-height:360px;object-fit:cover;border-radius:12px;background:#23232e;display:block;margin-bottom:14px}
+.lib-cover{width:100%;height:130px;object-fit:cover;border-radius:9px;background:#23232e;display:block;margin-bottom:10px}
 .result{background:var(--card);border-radius:16px;padding:24px 20px;min-height:180px;display:none}
 .result.show{display:block;animation:fadeIn .3s ease}
 @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
@@ -154,6 +156,7 @@ button:active{opacity:.75}
     <button class="draw-btn" id="drawBtn">立即开抽</button>
     <div class="roll" id="rollBox"><div class="roll-code" id="rollCode">？？？</div><div class="roll-hint" id="rollHint">正在抽选…</div></div>
     <div class="result" id="result">
+      <img class="result-cover" id="resultCover" alt="" referrerpolicy="no-referrer">
       <div class="code" id="code"></div>
       <div class="actress" id="actress"></div>
       <div class="meta">
@@ -394,8 +397,27 @@ function draw(){
 }
 function markSeen(code){if(!seenCodes.includes(code)){seenCodes.push(code);saveSeen();updateCount();}}
 function resetSeen(){seenCodes=[];saveSeen();updateCount();}
+function coverFallback(code){
+  const safe=String(code||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4d6d"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><text x="50%" y="50%" fill="#fff" font-size="40" font-family="sans-serif" text-anchor="middle" dominant-baseline="middle">'+safe+'</text></svg>';
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+function coverUrlOf(item){
+  if(item&&item.cover)return item.cover;
+  const m=String(item&&item.jr||'').match(/\/videos\/(\d+)/);
+  if(m)return 'https://static.javranking.cc/video/cover/'+m[1]+'.webp';
+  return 'https://fourhoi.com/'+encodeURIComponent(String(item&&item.code||'').toLowerCase())+'/cover-n.jpg';
+}
+function bindCover(img,item){
+  if(!img)return;
+  img.referrerPolicy='no-referrer';
+  img.onerror=()=>{img.onerror=null;img.src=coverFallback(item&&item.code)};
+  img.src=coverUrlOf(item);
+  img.alt=item&&item.code||'';
+}
 function show(item){
   const box=document.getElementById('result');box.classList.remove('show');void box.offsetWidth;
+  bindCover(document.getElementById('resultCover'),item);
   document.getElementById('code').textContent=item.code;
   document.getElementById('actress').textContent=item.actress||'待核实';
   document.getElementById('face').textContent=item.face||'-';
@@ -638,6 +660,7 @@ function renderLibrary(){
   if(!items.length){const empty=document.createElement('div');empty.className='empty-library';empty.textContent=LIBRARY.length?'没有找到符合条件的作品':'片库还是空的，点击上方添加番号';list.appendChild(empty);return}
   items.slice(0,renderLimit).forEach(item=>{
     const card=document.createElement('div');card.className='library-item';
+    const cover=document.createElement('img');cover.className='lib-cover';cover.loading='lazy';cover.referrerPolicy='no-referrer';bindCover(cover,item);
     const top=document.createElement('div');top.className='library-top';
     const code=document.createElement('div');code.className='library-code';code.textContent=item.code;
     const rank=document.createElement('span');rank.className='rank-badge rank-'+(item.rank||'C');rank.textContent=item.rank||'-';rank.style.marginBottom='0';top.append(code,rank);
@@ -648,7 +671,7 @@ function renderLibrary(){
     const fav=document.createElement('button');fav.className='fav-btn'+(favorites.includes(item.code)?' on':'');fav.textContent=favorites.includes(item.code)?'★ 已收藏':'☆ 收藏';fav.title='加入/移出收藏清单';fav.onclick=()=>toggleFavorite(item.code);
     const edit=document.createElement('button');edit.textContent='编辑';edit.onclick=()=>editLibraryItem(item.code);
     const del=document.createElement('button');del.className='delete-btn';del.textContent='删除';del.onclick=()=>deleteLibraryItem(item.code);
-    actions.append(fav,view,edit,del);card.append(top,info,actions);list.appendChild(card);
+    actions.append(fav,view,edit,del);card.append(cover,top,info,actions);list.appendChild(card);
   });
   if(items.length>renderLimit){
     const more=document.createElement('button');more.className='tag-more';more.style.display='block';more.style.margin='10px auto';
