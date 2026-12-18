@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -8,322 +9,1331 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.json">
 <title>今晚冲哪个 · 我的AV库</title>
+
 <style>
-  :root {
-    --bg: #0f0f12;
-    --card: #1a1a22;
-    --accent: #ff4d6d;
-    --accent2: #7c5cff;
-    --text: #f0f0f5;
-    --muted: #8888a0;
-    --s: #2ecc71;
-    --a: #3498db;
-    --b: #f39c12;
-    --c: #95a5a6;
+:root {
+  --bg:#0f0f12;
+  --card:#1a1a22;
+  --accent:#ff4d6d;
+  --accent2:#7c5cff;
+  --text:#f0f0f5;
+  --muted:#8888a0;
+  --s:#2ecc71;
+  --a:#3498db;
+  --b:#f39c12;
+  --c:#95a5a6;
+}
+
+* {
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+}
+
+body {
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  padding:20px 16px 60px;
+}
+
+.wrap {
+  max-width:480px;
+  margin:0 auto;
+}
+
+h1 {
+  text-align:center;
+  font-size:1.4rem;
+  margin-bottom:4px;
+  background:linear-gradient(90deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+
+.sub {
+  text-align:center;
+  color:var(--muted);
+  font-size:.85rem;
+  margin-bottom:16px;
+}
+
+.toolbar {
+  display:flex;
+  gap:8px;
+  justify-content:center;
+  margin-bottom:14px;
+  flex-wrap:wrap;
+}
+
+.toolbar button {
+  border:1px solid #333;
+  background:var(--card);
+  color:var(--text);
+  padding:8px 12px;
+  border-radius:10px;
+  font-size:.8rem;
+  cursor:pointer;
+}
+
+.nav-tabs {
+  display:flex;
+  gap:8px;
+  margin:18px 0;
+}
+
+.nav-tabs button {
+  flex:1;
+  padding:12px 8px;
+  border:1px solid #333;
+  border-radius:10px;
+  background:var(--card);
+  color:var(--muted);
+  font-size:.9rem;
+  cursor:pointer;
+}
+
+.nav-tabs button.active {
+  background:var(--accent);
+  border-color:var(--accent);
+  color:white;
+}
+
+.page {
+  display:none;
+}
+
+.page.active {
+  display:block;
+}
+
+.filters {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-bottom:14px;
+  justify-content:center;
+}
+
+.filters button {
+  border:1px solid #333;
+  background:var(--card);
+  color:var(--text);
+  padding:7px 12px;
+  border-radius:20px;
+  font-size:.8rem;
+  cursor:pointer;
+}
+
+.filters button.active {
+  background:var(--accent);
+  border-color:var(--accent);
+  color:#fff;
+}
+
+.count {
+  text-align:center;
+  color:var(--muted);
+  font-size:.8rem;
+  margin-bottom:12px;
+}
+
+.draw-btn {
+  display:block;
+  width:100%;
+  padding:18px;
+  font-size:1.15rem;
+  font-weight:700;
+  border:none;
+  border-radius:14px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff;
+  cursor:pointer;
+  margin-bottom:20px;
+  box-shadow:0 8px 24px rgba(255,77,109,.35);
+}
+
+.result {
+  background:var(--card);
+  border-radius:16px;
+  padding:24px 20px;
+  min-height:180px;
+  display:none;
+}
+
+.result.show {
+  display:block;
+  animation:fadeIn .3s ease;
+}
+
+@keyframes fadeIn {
+  from {opacity:0;transform:translateY(8px)}
+  to {opacity:1;transform:translateY(0)}
+}
+
+.rank-badge {
+  display:inline-block;
+  padding:2px 10px;
+  border-radius:6px;
+  font-weight:700;
+  font-size:.85rem;
+  color:#fff;
+  margin-bottom:10px;
+}
+
+.rank-S {background:var(--s)}
+.rank-A {background:var(--a)}
+.rank-B {background:var(--b)}
+.rank-C {background:var(--c)}
+
+.code {
+  font-size:1.5rem;
+  font-weight:800;
+  margin-bottom:6px;
+}
+
+.actress {
+  font-size:1.1rem;
+  margin-bottom:12px;
+  color:#ddd;
+}
+
+.meta {
+  font-size:.9rem;
+  color:var(--muted);
+  line-height:1.7;
+}
+
+.meta span {
+  color:#bbb;
+}
+
+.actions {
+  display:flex;
+  gap:10px;
+  margin-top:18px;
+}
+
+.actions a,
+.actions button {
+  flex:1;
+  text-align:center;
+  padding:12px;
+  border-radius:10px;
+  font-size:.95rem;
+  font-weight:600;
+  text-decoration:none;
+  border:none;
+  cursor:pointer;
+}
+
+.btn-link {
+  background:var(--accent);
+  color:#fff;
+}
+
+.btn-again {
+  background:#2a2a35;
+  color:var(--text);
+}
+
+.history {
+  margin-top:28px;
+}
+
+.history h3 {
+  font-size:.9rem;
+  color:var(--muted);
+  margin-bottom:10px;
+}
+
+.history-list {
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+
+.history-item {
+  background:var(--card);
+  padding:10px 12px;
+  border-radius:8px;
+  font-size:.85rem;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+
+.history-item a {
+  color:var(--accent);
+  text-decoration:none;
+}
+
+/* 片库页面 */
+
+.library-heading {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin:15px 0;
+}
+
+.library-heading h2 {
+  font-size:1.1rem;
+}
+
+.library-tools {
+  display:flex;
+  gap:8px;
+  margin-bottom:12px;
+}
+
+.library-tools input,
+.library-tools select {
+  min-width:0;
+  flex:1;
+  padding:11px 10px;
+  border-radius:9px;
+  border:1px solid #333;
+  background:var(--card);
+  color:var(--text);
+  outline:none;
+  font-size:.85rem;
+}
+
+.library-tools input:focus {
+  border-color:var(--accent);
+}
+
+.library-stats {
+  display:flex;
+  gap:8px;
+  margin-bottom:14px;
+}
+
+.stat-card {
+  flex:1;
+  background:var(--card);
+  border-radius:10px;
+  padding:12px 5px;
+  text-align:center;
+}
+
+.stat-number {
+  font-size:1.2rem;
+  font-weight:800;
+  color:var(--accent);
+}
+
+.stat-label {
+  font-size:.72rem;
+  color:var(--muted);
+  margin-top:4px;
+}
+
+.library-item {
+  background:var(--card);
+  border:1px solid #292932;
+  border-radius:12px;
+  padding:14px;
+  margin-bottom:9px;
+}
+
+.library-top {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+}
+
+.library-code {
+  font-size:1.05rem;
+  font-weight:800;
+  word-break:break-all;
+}
+
+.library-info {
+  color:var(--muted);
+  font-size:.84rem;
+  line-height:1.9;
+  margin-top:8px;
+  word-break:break-word;
+}
+
+.library-actions {
+  display:flex;
+  gap:8px;
+  margin-top:12px;
+}
+
+.library-actions button {
+  flex:1;
+  padding:9px;
+  border:none;
+  border-radius:8px;
+  background:#30303c;
+  color:white;
+  cursor:pointer;
+  font-size:.83rem;
+}
+
+.library-actions .delete-btn {
+  background:#74313e;
+}
+
+.library-actions .view-btn {
+  background:#303d55;
+}
+
+.empty-library {
+  color:var(--muted);
+  text-align:center;
+  padding:45px 10px;
+  background:var(--card);
+  border-radius:12px;
+  font-size:.9rem;
+}
+
+.library-footer {
+  color:var(--muted);
+  font-size:.75rem;
+  text-align:center;
+  margin-top:18px;
+}
+
+/* 弹窗 */
+
+dialog {
+  margin:auto;
+  border:1px solid #333;
+  border-radius:14px;
+  background:var(--card);
+  color:var(--text);
+  padding:18px;
+  width:min(92vw,420px);
+  max-height:90vh;
+  overflow-y:auto;
+}
+
+dialog::backdrop {
+  background:rgba(0,0,0,.75);
+}
+
+dialog input,
+dialog select,
+dialog textarea {
+  width:100%;
+  margin:6px 0 12px;
+  padding:11px 10px;
+  border-radius:8px;
+  border:1px solid #3a3a4a;
+  background:#121218;
+  color:var(--text);
+  font-size:.9rem;
+}
+
+.dlg-actions {
+  display:flex;
+  gap:8px;
+  justify-content:flex-end;
+}
+
+.dlg-actions button {
+  padding:10px 15px;
+  border-radius:8px;
+  border:none;
+  cursor:pointer;
+}
+
+button:active {
+  opacity:.75;
+}
+
+@media(max-width:360px) {
+  .library-tools {
+    flex-direction:column;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    padding: 20px 16px 60px;
-  }
-  .wrap { max-width: 480px; margin: 0 auto; }
-  h1 {
-    text-align: center;
-    font-size: 1.4rem;
-    margin-bottom: 4px;
-    background: linear-gradient(90deg, var(--accent), var(--accent2));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .sub { text-align: center; color: var(--muted); font-size: 0.85rem; margin-bottom: 16px; }
-  .toolbar { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; flex-wrap: wrap; }
-  .toolbar button {
-    border: 1px solid #333; background: var(--card); color: var(--text);
-    padding: 6px 12px; border-radius: 10px; font-size: 0.8rem; cursor: pointer;
-  }
-  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; justify-content: center; }
-  .filters button {
-    border: 1px solid #333; background: var(--card); color: var(--text);
-    padding: 6px 12px; border-radius: 20px; font-size: 0.8rem; cursor: pointer;
-  }
-  .filters button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .count { text-align: center; color: var(--muted); font-size: 0.8rem; margin-bottom: 12px; }
-  .draw-btn {
-    display: block; width: 100%; padding: 18px; font-size: 1.15rem; font-weight: 700;
-    border: none; border-radius: 14px;
-    background: linear-gradient(135deg, var(--accent), var(--accent2));
-    color: #fff; cursor: pointer; margin-bottom: 20px;
-    box-shadow: 0 8px 24px rgba(255,77,109,0.35);
-  }
-  .result { background: var(--card); border-radius: 16px; padding: 24px 20px; min-height: 180px; display: none; }
-  .result.show { display: block; animation: fadeIn 0.3s ease; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-  .rank-badge { display: inline-block; padding: 2px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; color: #fff; margin-bottom: 10px; }
-  .rank-S { background: var(--s); } .rank-A { background: var(--a); } .rank-B { background: var(--b); } .rank-C { background: var(--c); }
-  .code { font-size: 1.5rem; font-weight: 800; margin-bottom: 6px; }
-  .actress { font-size: 1.1rem; margin-bottom: 12px; color: #ddd; }
-  .meta { font-size: 0.9rem; color: var(--muted); line-height: 1.7; }
-  .meta span { color: #bbb; }
-  .actions { display: flex; gap: 10px; margin-top: 18px; }
-  .actions a, .actions button { flex: 1; text-align: center; padding: 12px; border-radius: 10px; font-size: 0.95rem; font-weight: 600; text-decoration: none; border: none; cursor: pointer; }
-  .btn-link { background: var(--accent); color: #fff; }
-  .btn-again { background: #2a2a35; color: var(--text); }
-  .history { margin-top: 28px; }
-  .history h3 { font-size: 0.9rem; color: var(--muted); margin-bottom: 10px; }
-  .history-list { display: flex; flex-direction: column; gap: 6px; }
-  .history-item { background: var(--card); padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center; }
-  .history-item a { color: var(--accent); text-decoration: none; }
-  dialog {
-    margin: auto; border: 1px solid #333; border-radius: 14px;
-    background: var(--card); color: var(--text); padding: 18px; width: min(92vw, 420px);
-  }
-  dialog::backdrop { background: rgba(0,0,0,0.65); }
-  dialog input, dialog select, dialog textarea {
-    width: 100%; margin: 6px 0 12px; padding: 9px 10px; border-radius: 8px;
-    border: 1px solid #3a3a4a; background: #121218; color: var(--text); font-size: 0.9rem;
-  }
-  .dlg-actions { display: flex; gap: 8px; justify-content: flex-end; }
-  .dlg-actions button { padding: 8px 14px; border-radius: 8px; border: none; cursor: pointer; }
+}
 </style>
 </head>
+
 <body>
 <div class="wrap">
+
   <h1>今晚冲哪个</h1>
-  <p class="sub">支持 data.json 同步 + 本地增删改与导入导出</p>
+  <p class="sub">我的私人收藏库 · 随机抽取与作品管理</p>
+
   <div class="toolbar">
-    <button id="addBtn">+ 添加番号</button>
+    <button id="addBtn">＋ 添加番号</button>
     <button id="exportBtn">导出 JSON</button>
     <button id="importBtn">导入 JSON</button>
     <input type="file" id="importFile" accept="application/json" hidden>
   </div>
-  <div class="filters">
-    <button class="active" data-filter="all">全部</button>
-    <button data-filter="S">只抽 S</button>
-    <button data-filter="A">只抽 A</button>
-    <button data-filter="SA">S+A</button>
-    <button data-filter="pantyhose">黑丝/パンスト</button>
-    <button data-filter="ol">OL/女上司</button>
+
+  <div class="nav-tabs">
+    <button class="active" data-page="drawPage">🎲 今晚冲哪个</button>
+    <button data-page="libraryPage">📚 我的片库</button>
   </div>
-  <p class="count" id="poolCount"></p>
-  <button class="draw-btn" id="drawBtn">立即开抽</button>
-  <div class="result" id="result">
-    <div class="rank-badge" id="rankBadge"></div>
-    <div class="code" id="code"></div>
-    <div class="actress" id="actress"></div>
-    <div class="meta">
-      <div>脸型：<span id="face"></span></div>
-      <div>服装：<span id="clothing"></span></div>
-      <div id="noteRow" style="display:none">备注：<span id="note"></span></div>
+
+  <!-- 随机抽取页面 -->
+
+  <div id="drawPage" class="page active">
+
+    <div class="filters">
+      <button class="active" data-filter="all">全部</button>
+      <button data-filter="S">只抽 S</button>
+      <button data-filter="A">只抽 A</button>
+      <button data-filter="SA">S+A</button>
+      <button data-filter="pantyhose">黑丝/パンスト</button>
+      <button data-filter="ol">OL/女上司</button>
     </div>
-    <div class="actions">
-      <a class="btn-link" id="watchLink" href="#" target="_blank" rel="noopener">去看</a>
-      <button class="btn-again" id="againBtn">再抽一次</button>
+
+    <p class="count" id="poolCount"></p>
+
+    <button class="draw-btn" id="drawBtn">立即开抽</button>
+
+    <div class="result" id="result">
+      <div class="rank-badge" id="rankBadge"></div>
+      <div class="code" id="code"></div>
+      <div class="actress" id="actress"></div>
+
+      <div class="meta">
+        <div>脸型：<span id="face"></span></div>
+        <div>服装：<span id="clothing"></span></div>
+        <div id="noteRow" style="display:none">
+          备注：<span id="note"></span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <a class="btn-link" id="watchLink" href="#" target="_blank" rel="noopener">查看作品</a>
+        <button class="btn-again" id="againBtn">再抽一次</button>
+      </div>
     </div>
+
+    <div class="history">
+      <h3>最近抽取</h3>
+      <div class="history-list" id="historyList"></div>
+    </div>
+
   </div>
-  <div class="history">
-    <h3>最近抽取</h3>
-    <div class="history-list" id="historyList"></div>
+
+  <!-- 我的片库页面 -->
+
+  <div id="libraryPage" class="page">
+
+    <div class="library-heading">
+      <h2>我的片库</h2>
+      <span style="color:var(--muted);font-size:.75rem">作品管理</span>
+    </div>
+
+    <div class="library-stats">
+      <div class="stat-card">
+        <div class="stat-number" id="totalCount">0</div>
+        <div class="stat-label">全部作品</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-number" id="sCount">0</div>
+        <div class="stat-label">S级作品</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-number" id="aCount">0</div>
+        <div class="stat-label">A级作品</div>
+      </div>
+    </div>
+
+    <div class="library-tools">
+      <input id="librarySearch" placeholder="搜索番号或演员...">
+
+      <select id="librarySort">
+        <option value="default">默认排序</option>
+        <option value="code">番号排序</option>
+        <option value="actress">演员排序</option>
+        <option value="rank">等级排序</option>
+      </select>
+    </div>
+
+    <div id="libraryList"></div>
+
+    <div class="library-footer">
+      数据保存在当前浏览器 · 请定期导出备份
+    </div>
+
   </div>
+
 </div>
 
+<!-- 添加及编辑弹窗 -->
+
 <dialog id="addDialog">
-  <form method="dialog" id="addForm">
-    <h3 style="margin-bottom:10px">添加 / 更新番号</h3>
-    <input id="fCode" placeholder="番号（如 IPZZ-999）" required>
-    <input id="fActress" placeholder="演员（可选）">
+  <form id="addForm">
+
+    <h3 id="dialogTitle" style="margin-bottom:12px">添加 / 更新番号</h3>
+
+    <label>番号</label>
+    <input id="fCode" placeholder="如 IPZZ-999" required>
+
+    <label>演员</label>
+    <input id="fActress" placeholder="演员名称">
+
+    <label>等级</label>
     <select id="fRank">
       <option value="S">S 级</option>
       <option value="A" selected>A 级</option>
       <option value="B">B 级</option>
       <option value="C">C 级</option>
     </select>
-    <input id="fClothing" placeholder="服装（如 黒パンスト、OL/女上司）" value="常规">
-    <input id="fFace" placeholder="脸型（可选）">
-    <input id="fNote" placeholder="备注（可选）">
+
+    <label>服装 / 分类</label>
+    <input id="fClothing" placeholder="如 黑丝、OL/女上司" value="常规">
+
+    <label>脸型</label>
+    <input id="fFace" placeholder="脸型描述">
+
+    <label>备注</label>
+    <textarea id="fNote" placeholder="个人备注" rows="3"></textarea>
+
     <div class="dlg-actions">
-      <button type="button" id="cancelAdd">取消</button>
-      <button type="submit" style="background:var(--accent);color:#fff">保存</button>
+      <button type="button" id="cancelAdd" style="background:#333;color:white">取消</button>
+      <button type="submit" style="background:var(--accent);color:white">保存</button>
     </div>
+
   </form>
 </dialog>
 
 <script>
+
+// ==============================
+// 数据配置
+// ==============================
+
 const FALLBACK_DATA = [
-  {"code": "IPZZ-961", "actress": "楓カレン", "status": "已确认", "face": "精致甜美（甜美/精致）", "clothing": "OL/女上司", "rank": "S", "link": "https://missav.ws/search/IPZZ-961", "note": "D杯左右"},
-  {"code": "IPX-917", "actress": "桃乃木かな", "status": "已确认", "face": "精致可爱（可爱/精致）", "clothing": "OL/女上司", "rank": "S", "link": "https://missav.ws/search/IPX-917", "note": "D杯左右"}
+  {
+    "code":"IPZZ-961",
+    "actress":"楓カレン",
+    "status":"已确认",
+    "face":"精致甜美（甜美/精致）",
+    "clothing":"OL/女上司",
+    "rank":"S",
+    "link":"https://missav.ws/search/IPZZ-961",
+    "note":"D杯左右"
+  },
+  {
+    "code":"IPX-917",
+    "actress":"桃乃木かな",
+    "status":"已确认",
+    "face":"精致可爱（可爱/精致）",
+    "clothing":"OL/女上司",
+    "rank":"S",
+    "link":"https://missav.ws/search/IPX-917",
+    "note":"D杯左右"
+  }
 ];
+
 const KEY_CUSTOM = 'av_custom_items_v1';
 const KEY_HISTORY = 'av_draw_history';
+const KEY_DELETED = 'av_deleted_items_v1';
 
 let LIBRARY = [...FALLBACK_DATA];
 let filter = 'all';
-let history = JSON.parse(localStorage.getItem(KEY_HISTORY) || '[]');
+let editingCode = null;
+
+let history = safeParse(
+  localStorage.getItem(KEY_HISTORY), []
+);
+
+const dlg = document.getElementById('addDialog');
+
+// ==============================
+// 数据工具
+// ==============================
+
+function safeParse(value, fallback) {
+  try {
+    return value ? JSON.parse(value) : fallback;
+  } catch(e) {
+    return fallback;
+  }
+}
+
+function getCustom() {
+  return safeParse(localStorage.getItem(KEY_CUSTOM), []);
+}
+
+function getDeleted() {
+  return safeParse(localStorage.getItem(KEY_DELETED), []);
+}
+
+function saveDeleted(list) {
+  localStorage.setItem(KEY_DELETED, JSON.stringify(list));
+}
+
+function normalize(code) {
+  return String(code || '').trim().toUpperCase();
+}
 
 function mergeByCode(baseList, customList) {
   const map = new Map();
+  const deleted = new Set(getDeleted().map(normalize));
+
   for (const item of baseList || []) {
-    if (item && item.code) map.set(String(item.code).trim().toUpperCase(), item);
+    if (item && item.code) {
+      map.set(normalize(item.code), item);
+    }
   }
+
   for (const item of customList || []) {
-    if (item && item.code) map.set(String(item.code).trim().toUpperCase(), item);
+    if (item && item.code) {
+      map.set(normalize(item.code), item);
+    }
   }
-  return Array.from(map.values());
+
+  return Array.from(map.values()).filter(
+    item => !deleted.has(normalize(item.code))
+  );
 }
+
+// ==============================
+// 初始化数据库
+// ==============================
 
 async function initLibrary() {
   let base = FALLBACK_DATA;
+
   try {
-    const res = await fetch('./data.json', { cache: 'no-store' });
+    const res = await fetch('./data.json', {
+      cache:'no-store'
+    });
+
     if (res.ok) {
       const json = await res.json();
-      if (Array.isArray(json) && json.length) base = json;
+
+      if (Array.isArray(json)) {
+        base = json;
+      }
     }
-  } catch (_) {}
-  const custom = JSON.parse(localStorage.getItem(KEY_CUSTOM) || '[]');
-  LIBRARY = mergeByCode(base, custom);
+  } catch(e) {
+    console.log('使用备用数据');
+  }
+
+  LIBRARY = mergeByCode(base, getCustom());
+
   updateCount();
+  renderLibrary();
 }
+
+// ==============================
+// 随机抽取
+// ==============================
 
 function getPool() {
   return LIBRARY.filter(item => {
+
     if (filter === 'all') return true;
+
     if (filter === 'S') return item.rank === 'S';
+
     if (filter === 'A') return item.rank === 'A';
-    if (filter === 'SA') return item.rank === 'S' || item.rank === 'A';
-    if (filter === 'pantyhose') return /パンスト|黒丝|黑丝|ニーハイ|丝袜/.test(item.clothing || '');
-    if (filter === 'ol') return /OL|女上司|受付|秘书|不動産|先輩/.test(item.clothing || '');
+
+    if (filter === 'SA') {
+      return item.rank === 'S' || item.rank === 'A';
+    }
+
+    if (filter === 'pantyhose') {
+      return /パンスト|黒丝|黑丝|ニーハイ|丝袜/.test(
+        item.clothing || ''
+      );
+    }
+
+    if (filter === 'ol') {
+      return /OL|女上司|受付|秘书|不動産|先輩/.test(
+        item.clothing || ''
+      );
+    }
+
     return true;
   });
 }
 
 function updateCount() {
   const n = getPool().length;
-  document.getElementById('poolCount').textContent = `当前池子：${n} / 全部 ${LIBRARY.length} 部`;
+
+  document.getElementById('poolCount').textContent =
+    `当前池子：${n} / 全部 ${LIBRARY.length} 部`;
+
+  updateStats();
 }
 
 function draw() {
   const pool = getPool();
-  if (!pool.length) return alert('当前筛选下没有可抽的作品');
+
+  if (!pool.length) {
+    return alert('当前筛选下没有可抽的作品');
+  }
+
   const weighted = [];
+
   pool.forEach(item => {
-    const w = item.rank === 'S' ? 3 : item.rank === 'A' ? 2 : 1;
-    for (let i = 0; i < w; i++) weighted.push(item);
+    const w =
+      item.rank === 'S' ? 3 :
+      item.rank === 'A' ? 2 : 1;
+
+    for (let i = 0; i < w; i++) {
+      weighted.push(item);
+    }
   });
-  const item = weighted[Math.floor(Math.random() * weighted.length)];
+
+  const item = weighted[
+    Math.floor(Math.random() * weighted.length)
+  ];
+
   show(item);
   pushHistory(item);
 }
 
 function show(item) {
   const box = document.getElementById('result');
+
   box.classList.remove('show');
   void box.offsetWidth;
+
   const badge = document.getElementById('rankBadge');
+
   badge.textContent = item.rank || '-';
   badge.className = 'rank-badge rank-' + (item.rank || 'C');
+
   document.getElementById('code').textContent = item.code;
-  document.getElementById('actress').textContent = item.actress || '待核实';
-  document.getElementById('face').textContent = item.face || '-';
-  document.getElementById('clothing').textContent = item.clothing || '-';
+  document.getElementById('actress').textContent =
+    item.actress || '待核实';
+
+  document.getElementById('face').textContent =
+    item.face || '-';
+
+  document.getElementById('clothing').textContent =
+    item.clothing || '-';
+
   const noteRow = document.getElementById('noteRow');
+
   if (item.note) {
     noteRow.style.display = 'block';
     document.getElementById('note').textContent = item.note;
   } else {
     noteRow.style.display = 'none';
   }
-  document.getElementById('watchLink').href = item.link || `https://missav.ws/search/${encodeURIComponent(item.code)}`;
+
+  document.getElementById('watchLink').href =
+    item.link ||
+    `https://missav.ws/search/${encodeURIComponent(item.code)}`;
+
   box.classList.add('show');
 }
 
+// ==============================
+// 抽取历史
+// ==============================
+
 function pushHistory(item) {
-  history.unshift({ code: item.code, actress: item.actress, link: item.link, t: Date.now() });
+  history.unshift({
+    code:item.code,
+    actress:item.actress,
+    link:item.link,
+    t:Date.now()
+  });
+
   history = history.slice(0, 15);
-  localStorage.setItem(KEY_HISTORY, JSON.stringify(history));
+
+  localStorage.setItem(
+    KEY_HISTORY,
+    JSON.stringify(history)
+  );
+
   renderHistory();
 }
 
 function renderHistory() {
   const el = document.getElementById('historyList');
+
+  el.replaceChildren();
+
   if (!history.length) {
-    el.innerHTML = '<div style="color:#666;font-size:0.85rem">暂无记录</div>';
+    const empty = document.createElement('div');
+    empty.style.color = '#666';
+    empty.style.fontSize = '.85rem';
+    empty.textContent = '暂无记录';
+    el.appendChild(empty);
     return;
   }
-  el.innerHTML = history.map(h =>
-    `<div class="history-item"><span>${h.code} · ${h.actress || ''}</span><a href="${h.link}" target="_blank" rel="noopener">看</a></div>`
-  ).join('');
+
+  history.forEach(h => {
+    const row = document.createElement('div');
+    row.className = 'history-item';
+
+    const span = document.createElement('span');
+    span.textContent =
+      `${h.code} · ${h.actress || ''}`;
+
+    const link = document.createElement('a');
+    link.href = h.link ||
+      `https://missav.ws/search/${encodeURIComponent(h.code)}`;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = '查看';
+
+    row.append(span, link);
+    el.appendChild(row);
+  });
 }
 
-const dlg = document.getElementById('addDialog');
-document.getElementById('addBtn').onclick = () => dlg.showModal();
-document.getElementById('cancelAdd').onclick = () => dlg.close();
-document.getElementById('addForm').onsubmit = (e) => {
+// ==============================
+// 片库统计
+// ==============================
+
+function updateStats() {
+  document.getElementById('totalCount').textContent =
+    LIBRARY.length;
+
+  document.getElementById('sCount').textContent =
+    LIBRARY.filter(x => x.rank === 'S').length;
+
+  document.getElementById('aCount').textContent =
+    LIBRARY.filter(x => x.rank === 'A').length;
+}
+
+// ==============================
+// 片库搜索与排序
+// ==============================
+
+function renderLibrary() {
+  const list = document.getElementById('libraryList');
+
+  const search = document.getElementById(
+    'librarySearch'
+  ).value.trim().toLowerCase();
+
+  const sort = document.getElementById(
+    'librarySort'
+  ).value;
+
+  let items = LIBRARY.filter(item => {
+
+    const code = (item.code || '').toLowerCase();
+    const actress = (item.actress || '').toLowerCase();
+
+    return code.includes(search) ||
+      actress.includes(search);
+  });
+
+  if (sort === 'code') {
+    items.sort((a,b) =>
+      normalize(a.code).localeCompare(normalize(b.code))
+    );
+  }
+
+  if (sort === 'actress') {
+    items.sort((a,b) =>
+      (a.actress || '').localeCompare(b.actress || '')
+    );
+  }
+
+  if (sort === 'rank') {
+    const order = {
+      S:1,
+      A:2,
+      B:3,
+      C:4
+    };
+
+    items.sort((a,b) =>
+      (order[a.rank] || 5) - (order[b.rank] || 5)
+    );
+  }
+
+  updateStats();
+
+  list.replaceChildren();
+
+  if (!items.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-library';
+    empty.textContent = search
+      ? '没有找到匹配的作品'
+      : '片库还是空的，点击上方添加番号';
+
+    list.appendChild(empty);
+    return;
+  }
+
+  items.forEach(item => {
+
+    const card = document.createElement('div');
+    card.className = 'library-item';
+
+    const top = document.createElement('div');
+    top.className = 'library-top';
+
+    const code = document.createElement('div');
+    code.className = 'library-code';
+    code.textContent = item.code;
+
+    const rank = document.createElement('span');
+    rank.className = 'rank-badge rank-' + (item.rank || 'C');
+    rank.textContent = item.rank || '-';
+    rank.style.marginBottom = '0';
+
+    top.append(code, rank);
+
+    const info = document.createElement('div');
+    info.className = 'library-info';
+
+    const fields = [
+      ['演员',item.actress || '待核实'],
+      ['服装',item.clothing || '-'],
+      ['脸型',item.face || '-'],
+      ['备注',item.note || '-']
+    ];
+
+    fields.forEach(([label,value]) => {
+      const line = document.createElement('div');
+      line.textContent = `${label}：${value}`;
+      info.appendChild(line);
+    });
+
+    const actions = document.createElement('div');
+    actions.className = 'library-actions';
+
+    const view = document.createElement('button');
+    view.className = 'view-btn';
+    view.textContent = '查看作品';
+    view.onclick = () => {
+      window.open(
+        item.link ||
+        `https://missav.ws/search/${encodeURIComponent(item.code)}`,
+        '_blank',
+        'noopener'
+      );
+    };
+
+    const edit = document.createElement('button');
+    edit.textContent = '编辑';
+    edit.onclick = () => editLibraryItem(item.code);
+
+    const del = document.createElement('button');
+    del.className = 'delete-btn';
+    del.textContent = '删除';
+    del.onclick = () => deleteLibraryItem(item.code);
+
+    actions.append(view,edit,del);
+
+    card.append(top,info,actions);
+
+    list.appendChild(card);
+  });
+}
+
+// ==============================
+// 添加与编辑
+// ==============================
+
+function openAddDialog() {
+  editingCode = null;
+
+  document.getElementById('addForm').reset();
+
+  document.getElementById('dialogTitle').textContent =
+    '添加番号';
+
+  document.getElementById('fRank').value = 'A';
+  document.getElementById('fClothing').value = '常规';
+
+  dlg.showModal();
+}
+
+function editLibraryItem(code) {
+  const item = LIBRARY.find(
+    x => normalize(x.code) === normalize(code)
+  );
+
+  if (!item) return;
+
+  editingCode = normalize(code);
+
+  document.getElementById('fCode').value = item.code || '';
+  document.getElementById('fActress').value = item.actress || '';
+  document.getElementById('fRank').value = item.rank || 'A';
+  document.getElementById('fClothing').value = item.clothing || '';
+  document.getElementById('fFace').value = item.face || '';
+  document.getElementById('fNote').value = item.note || '';
+
+  document.getElementById('dialogTitle').textContent =
+    '编辑番号';
+
+  dlg.showModal();
+}
+
+document.getElementById('addForm').onsubmit = function(e) {
   e.preventDefault();
-  const code = document.getElementById('fCode').value.trim().toUpperCase();
+
+  const code = normalize(
+    document.getElementById('fCode').value
+  );
+
   if (!code) return;
+
+  const oldCode = editingCode;
+
   const entry = {
     code,
-    actress: document.getElementById('fActress').value.trim() || '待核实',
-    status: '已确认',
-    face: document.getElementById('fFace').value.trim() || '待评估',
-    clothing: document.getElementById('fClothing').value.trim() || '常规',
-    rank: document.getElementById('fRank').value,
-    link: `https://missav.ws/search/${encodeURIComponent(code)}`,
-    note: document.getElementById('fNote').value.trim()
+    actress:document.getElementById('fActress').value.trim() || '待核实',
+    status:'已确认',
+    face:document.getElementById('fFace').value.trim() || '待评估',
+    clothing:document.getElementById('fClothing').value.trim() || '常规',
+    rank:document.getElementById('fRank').value,
+    link:`https://missav.ws/search/${encodeURIComponent(code)}`,
+    note:document.getElementById('fNote').value.trim()
   };
-  const custom = JSON.parse(localStorage.getItem(KEY_CUSTOM) || '[]');
-  const idx = custom.findIndex(x => String(x.code).toUpperCase() === code);
-  if (idx >= 0) custom[idx] = entry; else custom.unshift(entry);
-  localStorage.setItem(KEY_CUSTOM, JSON.stringify(custom));
-  LIBRARY = mergeByCode(LIBRARY, custom);
-  updateCount();
+
+  const custom = getCustom();
+
+  // 删除旧的自定义记录
+  const updated = custom.filter(
+    x => normalize(x.code) !== oldCode &&
+         normalize(x.code) !== code
+  );
+
+  updated.unshift(entry);
+
+  // 修改番号时隐藏原来的番号
+  const deleted = getDeleted();
+
+  if (oldCode && oldCode !== code) {
+    if (!deleted.includes(oldCode)) {
+      deleted.push(oldCode);
+    }
+  }
+
+  // 新番号取消删除标记
+  saveDeleted(
+    deleted.filter(x => normalize(x) !== code)
+  );
+
+  localStorage.setItem(
+    KEY_CUSTOM,
+    JSON.stringify(updated)
+  );
+
+  LIBRARY = mergeByCode(LIBRARY, updated);
+
+  editingCode = null;
+
   dlg.close();
-  e.target.reset();
+  this.reset();
+
+  document.getElementById('dialogTitle').textContent =
+    '添加 / 更新番号';
+
+  updateCount();
+  renderLibrary();
+
+  alert('保存成功！');
 };
 
+// ==============================
+// 删除作品
+// ==============================
+
+function deleteLibraryItem(code) {
+  if (!confirm(`确定删除 ${code} 吗？`)) return;
+
+  const normalized = normalize(code);
+
+  const deleted = getDeleted();
+
+  if (!deleted.map(normalize).includes(normalized)) {
+    deleted.push(normalized);
+  }
+
+  saveDeleted(deleted);
+
+  const custom = getCustom().filter(
+    x => normalize(x.code) !== normalized
+  );
+
+  localStorage.setItem(
+    KEY_CUSTOM,
+    JSON.stringify(custom)
+  );
+
+  LIBRARY = LIBRARY.filter(
+    x => normalize(x.code) !== normalized
+  );
+
+  updateCount();
+  renderLibrary();
+}
+
+// ==============================
+// JSON 导出
+// ==============================
+
 document.getElementById('exportBtn').onclick = () => {
-  const blob = new Blob([JSON.stringify(LIBRARY, null, 2)], { type: 'application/json' });
+
+  const blob = new Blob(
+    [JSON.stringify(LIBRARY,null,2)],
+    {type:'application/json'}
+  );
+
   const a = document.createElement('a');
+
   a.href = URL.createObjectURL(blob);
-  a.download = `av-库-${new Date().toISOString().slice(0, 10)}.json`;
+
+  a.download =
+    `av-库-${new Date().toISOString().slice(0,10)}.json`;
+
   a.click();
+
   URL.revokeObjectURL(a.href);
 };
 
-document.getElementById('importBtn').onclick = () => document.getElementById('importFile').click();
-document.getElementById('importFile').onchange = async (e) => {
+// ==============================
+// JSON 导入
+// ==============================
+
+document.getElementById('importBtn').onclick = () => {
+  document.getElementById('importFile').click();
+};
+
+document.getElementById('importFile').onchange = async e => {
   const file = e.target.files[0];
+
   if (!file) return;
-  const parsed = JSON.parse(await file.text());
-  if (!Array.isArray(parsed)) return alert('JSON 必须是数组');
-  const custom = JSON.parse(localStorage.getItem(KEY_CUSTOM) || '[]');
-  const mergedCustom = mergeByCode(custom, parsed);
-  localStorage.setItem(KEY_CUSTOM, JSON.stringify(mergedCustom));
-  LIBRARY = mergeByCode(LIBRARY, mergedCustom);
-  updateCount();
-  alert(`已合并导入 ${parsed.length} 条`);
+
+  try {
+    const parsed = JSON.parse(await file.text());
+
+    if (!Array.isArray(parsed)) {
+      throw new Error('JSON 必须是数组');
+    }
+
+    const custom = getCustom();
+
+    const merged = mergeByCode(custom,parsed);
+
+    localStorage.setItem(
+      KEY_CUSTOM,
+      JSON.stringify(merged)
+    );
+
+    // 导入的数据解除删除标记
+    const importedCodes = new Set(
+      parsed.map(x => normalize(x.code))
+    );
+
+    saveDeleted(
+      getDeleted().filter(
+        x => !importedCodes.has(normalize(x))
+      )
+    );
+
+    LIBRARY = mergeByCode(LIBRARY,merged);
+
+    updateCount();
+    renderLibrary();
+
+    alert(`成功导入 ${parsed.length} 条作品`);
+
+  } catch(err) {
+    alert('导入失败：' + err.message);
+  }
+
+  e.target.value = '';
+};
+
+// ==============================
+// 页面切换
+// ==============================
+
+document.querySelectorAll('.nav-tabs button').forEach(btn => {
+
+  btn.addEventListener('click',() => {
+
+    document.querySelectorAll('.nav-tabs button')
+      .forEach(b => b.classList.remove('active'));
+
+    document.querySelectorAll('.page')
+      .forEach(p => p.classList.remove('active'));
+
+    btn.classList.add('active');
+
+    document.getElementById(
+      btn.dataset.page
+    ).classList.add('active');
+
+    if (btn.dataset.page === 'libraryPage') {
+      renderLibrary();
+    }
+  });
+});
+
+// ==============================
+// 搜索与排序监听
+// ==============================
+
+document.getElementById('librarySearch')
+  .addEventListener('input',renderLibrary);
+
+document.getElementById('librarySort')
+  .addEventListener('change',renderLibrary);
+
+// ==============================
+// 原有按钮事件
+// ==============================
+
+document.getElementById('addBtn').onclick =
+  openAddDialog;
+
+document.getElementById('cancelAdd').onclick = () => {
+  editingCode = null;
+  dlg.close();
 };
 
 document.querySelectorAll('.filters button').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+
+  btn.addEventListener('click',() => {
+
+    document.querySelectorAll('.filters button')
+      .forEach(b => b.classList.remove('active'));
+
     btn.classList.add('active');
+
     filter = btn.dataset.filter;
+
     updateCount();
   });
 });
-document.getElementById('drawBtn').addEventListener('click', draw);
-document.getElementById('againBtn').addEventListener('click', draw);
+
+document.getElementById('drawBtn')
+  .addEventListener('click',draw);
+
+document.getElementById('againBtn')
+  .addEventListener('click',draw);
+
+// ==============================
+// Service Worker
+// ==============================
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
+
+// ==============================
+// 启动
+// ==============================
+
 initLibrary();
 renderHistory();
+
 </script>
 </body>
 </html>
-
