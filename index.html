@@ -422,6 +422,20 @@ async function undoLast(){
   alert('已撤销：'+action.label);
 }
 let TOTAL_HINT=0; // 由 data-meta.json 提供；后台加载 JAVDB 数据期间先用它显示总数
+let TAG_DICT=[],COLL_DICT=[];
+let _titlesMap=null,_titlesLoading=false,_titlesLoaded=false;
+function rankOfScore(sc){if(sc>=2000)return 'S';if(sc>=1500)return 'A';if(sc>=1000)return 'B';return 'C'}
+function hydrateItem(it){
+  if(!it||typeof it!=='object')return it;
+  if(Array.isArray(it.tagIds)){it.tags=it.tagIds.map(i=>TAG_DICT[i]).filter(Boolean);delete it.tagIds}
+  if(it.vid!=null){it.jr='https://javranking.cc/zh-hans/videos/'+it.vid+'/';delete it.vid}
+  if(Array.isArray(it.collIds)){it.collections=it.collIds.map(i=>COLL_DICT[i]).filter(Boolean);delete it.collIds}
+  if(!it.link&&it.code)it.link='https://missav.ws/search/'+encodeURIComponent(it.code);
+  if(!it.status)it.status='已确认';
+  if(!it.rank&&it.score!=null)it.rank=rankOfScore(it.score);
+  return it;
+}
+function applyTitles(list){if(!_titlesMap)return;list.forEach(it=>{const t=_titlesMap[it.code];if(t)it.title=t})}
 let BASE_CORE=[],BASE_DEFERRED=[];
 let _deferredLoading=false,_deferredFailed=false,_libReady=false;
 function displayTotal(){if(_libReady||_deferredFailed)return LIBRARY.length;return TOTAL_HINT>0?Math.max(LIBRARY.length,TOTAL_HINT):LIBRARY.length}
@@ -432,6 +446,7 @@ function rebuildLibrary(){
   const base=BASE_CORE.concat(BASE_DEFERRED);
   const merged=mergeByCode(base.length?base:FALLBACK_DATA,getCustom());
   merged.forEach(it=>{it.actress=canonicalActress(it.actress)});
+  applyTitles(merged);
   LIBRARY=merged;
   invalidateTagCache();
 }
@@ -443,9 +458,12 @@ async function initLibrary(){
     if(meta&&typeof meta==='object'&&!Array.isArray(meta)){
       if(typeof meta.total==='number')TOTAL_HINT=meta.total;
       else if(meta.files)TOTAL_HINT=Object.values(meta.files).reduce((a,b)=>a+(Number(b)||0),0);
+      if(Array.isArray(meta.tags))TAG_DICT=meta.tags;
+      if(Array.isArray(meta.collections))COLL_DICT=meta.collections;
     }
+    if(!TAG_DICT.length){const retry=await fetchDataFile('./data-meta.json').catch(()=>({}));if(retry&&Array.isArray(retry.tags))TAG_DICT=retry.tags;if(retry&&Array.isArray(retry.collections))COLL_DICT=retry.collections;}
     BASE_CORE=[];
-    results.forEach(json=>{if(Array.isArray(json))BASE_CORE=BASE_CORE.concat(json)});
+    results.forEach(json=>{if(Array.isArray(json))BASE_CORE=BASE_CORE.concat(json.map(hydrateItem))});
   }catch(e){console.log('使用备用数据')}
   rebuildLibrary();
   updateCount();renderLibrary();updateUndoButton();
@@ -456,13 +474,25 @@ function loadDeferredLibrary(){
   _deferredLoading=true;
   fetchDataFile('./data-javdb.json').then(json=>{
     _deferredLoading=false;
-    if(!Array.isArray(json)||!json.length){_deferredFailed=true;_libReady=true;updateCount();renderLibrary();return}
-    BASE_DEFERRED=json;_libReady=true;
+    if(!Array.isArray(json)||!json.length){_deferredFailed=true;_libReady=true;updateCount();renderLibrary();loadTitles();return}
+    BASE_DEFERRED=json.map(hydrateItem);_libReady=true;
     rebuildLibrary();
     if(typeof pruneSeen==='function')pruneSeen();
     if(typeof pruneCooldowns==='function')pruneCooldowns();
     updateCount();renderLibrary();updateUndoButton();
     renderActorPageIfOpen();
+    loadTitles();
+  });
+}
+function loadTitles(){
+  if(_titlesLoaded||_titlesLoading)return;
+  _titlesLoading=true;
+  fetchDataFile('./data-titles.json').then(map=>{
+    _titlesLoading=false;
+    if(!map||typeof map!=='object'||Array.isArray(map))return;
+    _titlesMap=map;_titlesLoaded=true;
+    applyTitles(LIBRARY);
+    if(_libReady&&isLibraryFiltering())renderLibrary();
   });
 }
 function isLibraryFiltering(){
@@ -1271,12 +1301,13 @@ document.getElementById('skipSkippedChk').addEventListener('change',e=>{skipSkip
 document.getElementById('excludeMode').addEventListener('change',e=>{excludeMode=e.target.checked});
 document.querySelectorAll('.exclude-chip').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.exq;if(excludedQuick.has(k))excludedQuick.delete(k);else excludedQuick.add(k);saveExcludes();renderTagChips();renderLibrary()}));
 document.getElementById('topSearch').addEventListener('input',e=>{
+  loadTitles();
   const lib=document.getElementById('librarySearch');lib.value=e.target.value;
   const active=document.querySelector('.page.active');
   if(active&&active.id!=='libraryPage')switchPage('libraryPage');
   scheduleLibraryRender();
 });
-document.getElementById('librarySearch').addEventListener('input',()=>{const ts=document.getElementById('topSearch');if(ts)ts.value=document.getElementById('librarySearch').value});
+document.getElementById('librarySearch').addEventListener('input',()=>{loadTitles();const ts=document.getElementById('topSearch');if(ts)ts.value=document.getElementById('librarySearch').value});
 document.getElementById('againBtn').addEventListener('click',draw);
 document.getElementById('resetWatchBtn').addEventListener('click',()=>{if(!confirm('确定清空全部观看统计？'))return;watchStats={};localStorage.setItem(KEY_WATCH,'{}');ensureDrawStats();drawStats.watchByMonth={};saveDrawStats();history.forEach(h=>{h.watched=false});localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory();renderWatchStats()});
 document.getElementById('clearHistoryBtn').addEventListener('click',()=>{if(!confirm('确定清空全部抽取历史？'))return;history=[];localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()});
