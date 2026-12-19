@@ -6,7 +6,11 @@
 <meta name="theme-color" content="#0f0f12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="今晚冲哪个">
+<meta name="description" content="私人收藏库 · 随机抽选与作品管理">
 <link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <title>今晚冲哪个 · 我的AV库</title>
 <style>
 :root{--bg:#0f0f12;--card:#1a1a22;--accent:#ff4d6d;--accent2:#7c5cff;--text:#f0f0f5;--muted:#8888a0;--s:#2ecc71;--a:#3498db;--b:#f39c12;--c:#95a5a6}
@@ -158,6 +162,7 @@ button:active{opacity:.75}
   <h1>今晚冲哪个</h1>
   <p class="sub">我的私人收藏库 · 随机抽取与作品管理</p>
   <div class="toolbar">
+    <button id="installBtn" style="display:none">📲 安装应用</button>
     <button id="addBtn">＋ 添加番号</button>
     <button id="undoBtn" class="undo-btn" disabled>↶ 撤销</button>
     <button id="exportBtn">导出 JSON</button>
@@ -937,8 +942,23 @@ document.getElementById('drawBtn').addEventListener('click',draw);
 document.getElementById('againBtn').addEventListener('click',draw);
 document.getElementById('resetWatchBtn').addEventListener('click',()=>{if(!confirm('确定清空全部观看统计？'))return;watchStats={};localStorage.setItem(KEY_WATCH,'{}');ensureDrawStats();drawStats.watchByMonth={};saveDrawStats();history.forEach(h=>{h.watched=false});localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory();renderWatchStats()});
 document.getElementById('clearHistoryBtn').addEventListener('click',()=>{if(!confirm('确定清空全部抽取历史？'))return;history=[];localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()});
+// PWA 安装
+let deferredPrompt=null;
+const installBtn=document.getElementById('installBtn');
+function isStandaloneMode(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(installBtn)installBtn.style.display='';});
+if(installBtn){
+  installBtn.addEventListener('click',async()=>{
+    if(deferredPrompt){deferredPrompt.prompt();try{await deferredPrompt.userChoice}catch(e){}deferredPrompt=null;installBtn.style.display='none';return;}
+    alert('iPhone/iPad：点 Safari 底部的「分享」→「添加到主屏幕」；安卓浏览器：菜单 →「安装应用」或「添加到主屏幕」。');
+  });
+  window.addEventListener('appinstalled',()=>{installBtn.style.display='none';deferredPrompt=null;});
+  if(!isStandaloneMode()&&/iphone|ipad|ipod/i.test(navigator.userAgent))installBtn.style.display='';
+  if(isStandaloneMode())installBtn.style.display='none';
+}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 ensureDrawStats();initLibrary().then(()=>{pruneSeen();pruneCooldowns();updateCount();renderActorPageIfOpen();});renderHistory();renderWatchStats();updateUndoButton();refreshCooldown();document.getElementById('libSyncRow').classList.toggle('off',!syncFilter);
+(function(){const action=new URLSearchParams(location.search).get('action');if(action==='library')switchPage('libraryPage');else if(action==='draw')switchPage('drawPage');})();
 </script>
 </body>
 </html>

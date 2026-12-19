@@ -1,9 +1,22 @@
 {
   "name": "今晚冲哪个 · 我的AV库",
   "short_name": "今晚冲哪个",
+  "description": "私人收藏库 · 随机抽选与作品管理",
+  "lang": "zh-CN",
+  "id": "./",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0f0f12",
   "theme_color": "#0f0f12",
-  "icons": []
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "./icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "立即开抽", "short_name": "开抽", "description": "打开抽签页", "url": "./index.html?action=draw", "icons": [{"src": "./icon-192.png", "sizes": "192x192", "type": "image/png"}]},
+    {"name": "我的片库", "short_name": "片库", "description": "浏览和筛选片库", "url": "./index.html?action=library", "icons": [{"src": "./icon-192.png", "sizes": "192x192", "type": "image/png"}]}
+  ]
 }
