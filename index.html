@@ -83,6 +83,30 @@ h1{text-align:center;font-size:1.4rem;margin-bottom:4px;background:linear-gradie
 .watch-kv{display:flex;justify-content:space-between;gap:10px;font-size:.82rem;padding:6px 2px;border-bottom:1px solid #1f1f29}
 .watch-kv .v{color:var(--muted);white-space:nowrap}
 .actor-link{color:var(--accent);cursor:pointer;text-decoration:underline dotted}
+.actor-more{color:var(--muted);font-size:.78rem;cursor:pointer;margin-left:8px}
+.actor-more:hover{color:var(--accent)}
+.top-search{margin:0 0 10px}
+.top-search input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid #333;background:var(--card);color:var(--text);font-size:.86rem;outline:none}
+.top-search input:focus{border-color:var(--accent)}
+.draw-prefs{display:flex;justify-content:center;gap:18px;margin:-8px 0 12px}
+.draw-prefs label{font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer}
+.actor-pool{display:flex;justify-content:center;align-items:center;gap:8px;font-size:.82rem;color:var(--accent);margin-bottom:10px;flex-wrap:wrap}
+.actor-pool button{background:none;border:1px solid #4a3a44;color:var(--muted);border-radius:8px;padding:3px 8px;font-size:.72rem;cursor:pointer}
+.pool-info{text-align:center;font-size:.75rem;color:var(--muted);margin:-6px 0 12px}
+.mark-row{display:flex;gap:8px;margin-top:10px}
+.mark-btn{flex:1;padding:9px 6px;border-radius:9px;border:1px solid #3a3a4a;background:#23232e;color:var(--text);font-size:.8rem;cursor:pointer}
+.mark-btn.on{background:#243b2d;border-color:#2ecc71;color:#d6ffe2}
+.mark-btn.fav-on{background:#3d3420;border-color:#ffd166;color:#ffe9b0}
+.mark-btn.skip-on{background:#3d2424;border-color:#ff6b6b;color:#ffd6d6}
+.mini-mark{padding:2px 7px;border-radius:7px;border:1px solid #3a3a4a;background:#23232e;color:var(--muted);font-size:.72rem;cursor:pointer;margin-right:6px}
+.mini-mark.on{color:#d6ffe2;border-color:#2ecc71;background:#243b2d}
+.mini-mark.skip-on{color:#ffd6d6;border-color:#ff6b6b;background:#3d2424}
+.tag-chip.excluded{border-color:#ff4d6d;background:#3a1b25;color:#ffd6de}
+.tag-chip.excluded .n{color:#ff9aad}
+.exclude-chip{border-color:#5a2a35;color:#ffb3c0}
+.exclude-chip.on{background:#5a1f2c;border-color:#ff4d6d;color:#fff}
+.exclude-title{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.exclude-title label{font-size:.7rem;color:var(--muted);display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
 .actor-top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .actor-back{background:var(--card);border:1px solid #333;color:var(--text);border-radius:9px;padding:7px 12px;font-size:.8rem;cursor:pointer}
 .actor-name{font-size:1.25rem;font-weight:800;word-break:break-word}
@@ -161,6 +185,7 @@ button:active{opacity:.75}
 <div class="wrap">
   <h1>今晚冲哪个</h1>
   <p class="sub">我的私人收藏库 · 随机抽取与作品管理</p>
+  <div class="top-search"><input id="topSearch" type="search" placeholder="搜索女优 / 番号片段（如 川越にこ、IPX）"></div>
   <div class="toolbar">
     <button id="installBtn" style="display:none">📲 安装应用</button>
     <button id="addBtn">＋ 添加番号</button>
@@ -177,15 +202,26 @@ button:active{opacity:.75}
   <div id="drawPage" class="page active">
     <p class="draw-lead">不再纠结，一眼选中，即刻开冲！</p>
     <button class="draw-btn" id="drawBtn">立即开抽</button>
+    <div class="draw-prefs">
+      <label><input type="checkbox" id="skipWatchedChk">跳过已看</label>
+      <label><input type="checkbox" id="skipSkippedChk">跳过暂不抽</label>
+    </div>
+    <div class="actor-pool" id="actorPoolBar" style="display:none">当前只抽：<span id="actorPoolName"></span><button type="button" id="actorPoolClear">✕ 清除</button></div>
+    <p class="pool-info" id="poolInfo"></p>
     <div class="roll" id="rollBox"><div class="roll-code" id="rollCode">？？？</div><div class="roll-hint" id="rollHint">正在抽选…</div></div>
     <div class="result" id="result">
       <img class="result-cover" id="resultCover" alt="" referrerpolicy="no-referrer">
       <div class="code" id="code"></div>
-      <div class="actress actor-link" id="actress" title="查看演员详情"></div>
+      <div class="actress"><span class="actor-link" id="actress" title="只抽她的作品"></span> <span class="actor-more" id="actorPageBtn" title="查看演员详情">详情 ›</span></div>
       <div class="meta">
         <div>脸型：<span id="face"></span></div>
         <div>服装：<span id="clothing"></span></div>
         <div id="noteRow" style="display:none">备注：<span id="note"></span></div>
+      </div>
+      <div class="mark-row">
+        <button class="mark-btn" id="resFavBtn" type="button">☆ 收藏</button>
+        <button class="mark-btn" id="resWatchedBtn" type="button">○ 已看</button>
+        <button class="mark-btn" id="resSkipBtn" type="button">⏭ 暂不抽</button>
       </div>
       <div class="actions">
         <a class="btn-link" id="watchLink" href="#" target="_blank" rel="noopener">查看作品</a>
@@ -216,7 +252,13 @@ button:active{opacity:.75}
         <input id="filterFace" placeholder="按脸型筛选">
         <input id="filterClothing" placeholder="按服装/分类筛选">
       </div>
-      <div class="tag-title">按题材标签筛选（可多选，点击选中/取消）</div>
+      <div class="tag-title exclude-title"><span>按题材标签筛选（点击切换包含）</span><label><input type="checkbox" id="excludeMode">点标签=排除</label></div>
+      <div class="tag-group"><div class="tag-group-title">快速排除</div><div class="tag-chips" id="quickExcludes">
+        <button type="button" class="tag-chip exclude-chip" data-exq="bigbreast">排除巨乳/大杯</button>
+        <button type="button" class="tag-chip exclude-chip" data-exq="unverified">排除待核实</button>
+        <button type="button" class="tag-chip exclude-chip" data-exq="collection">排除合集</button>
+        <button type="button" class="tag-chip exclude-chip" data-exq="mature">排除人妻</button>
+      </div></div>
       <div class="tag-selected" id="jrSelectedTags"></div>
       <div id="jrTagGroups"></div>
       <div class="filter-actions"><button id="clearFilters">清空筛选条件</button></div>
@@ -275,6 +317,10 @@ const KEY_WATCH='av_watch_stats';
 const KEY_FAV='av_favorites_v1';
 const KEY_SYNC='av_sync_filter';
 const KEY_STATS='av_stats_v1';
+const KEY_SKIP='av_skipped_v1';
+const KEY_SKIP_WATCHED='av_skip_watched';
+const KEY_SKIP_SKIPPED='av_skip_skipped';
+const KEY_EXCLUDE='av_excludes_v1';
 const COOLDOWN_MS=5*60*1000; // 同一部作品抽到后，这么久之内不会再抽到
 const ROLL_MS=1100;
 let LIBRARY=[...FALLBACK_DATA],filter='all',editingCode=null;
@@ -289,6 +335,15 @@ let favorites=safeParse(localStorage.getItem(KEY_FAV),[]).filter(x=>typeof x==='
 let syncFilter=localStorage.getItem(KEY_SYNC)!=='0';
 let drawStats=Object.assign({draws:0,drawsByMonth:{},drawnCodes:[],watchByMonth:{}},safeParse(localStorage.getItem(KEY_STATS),{}));
 let prevPage='drawPage';
+let skippedCodes=safeParse(localStorage.getItem(KEY_SKIP),[]).filter(x=>typeof x==='string');
+let skipWatched=localStorage.getItem(KEY_SKIP_WATCHED)!=='0';
+let skipSkipped=localStorage.getItem(KEY_SKIP_SKIPPED)!=='0';
+let actorPoolFilter='';
+let currentShown=null;
+let excludeMode=false;
+const _ex=safeParse(localStorage.getItem(KEY_EXCLUDE),{});
+let excludedTags=new Set(Array.isArray(_ex.tags)?_ex.tags:[]);
+let excludedQuick=new Set(Array.isArray(_ex.quick)?_ex.quick:[]);
 const dlg=document.getElementById('addDialog');
 
 function safeParse(value,fallback){try{return value?JSON.parse(value):fallback}catch(e){return fallback}}
@@ -350,10 +405,13 @@ function isLibraryFiltering(){
   let any=!!(v('librarySearch')||v('filterActress')||v('filterFace')||v('filterClothing'));
   if(!any&&typeof selectedTags!=='undefined'&&selectedTags.size)any=true;
   if(!any&&typeof selectedCollections!=='undefined'&&selectedCollections.size)any=true;
+  if(!any&&typeof excludedTags!=='undefined'&&(excludedTags.size||excludedQuick.size))any=true;
   return any;
 }
 function getPool(){
-  const base=syncFilter&&isLibraryFiltering()?getFilteredLibrary():LIBRARY;
+  let base;
+  if(actorPoolFilter)base=LIBRARY.filter(x=>(x.actress||'').trim()===actorPoolFilter);
+  else base=syncFilter&&isLibraryFiltering()?getFilteredLibrary():LIBRARY;
   return base.filter(item=>{
     if(filter==='all')return true;
     if(filter==='S')return item.rank==='S';
@@ -393,13 +451,18 @@ function bumpWatchMonth(delta){
   saveDrawStats();
 }
 function updateCount(){
-  const now=Date.now();
   const all=getPool(),avail=getDrawPool().filter(x=>cooldownLeftOf(x.code)<=0);
   const cool=all.filter(x=>cooldownLeftOf(x.code)>0).length;
   const extras=[];
-  if(noRepeat){const seen=all.length-avail.length;if(seen>0)extras.push(`已抽过 ${seen} 部`)}
+  if(noRepeat){const seen=all.filter(x=>seenCodes.includes(x.code)).length;if(seen>0)extras.push(`已抽过 ${seen} 部`)}
+  if(skipWatched){const wc=all.filter(x=>isWatched(x.code)).length;if(wc>0)extras.push(`已看 ${wc} 部`)}
+  if(skipSkipped){const sc=all.filter(x=>skippedCodes.includes(x.code)).length;if(sc>0)extras.push(`暂不抽 ${sc} 部`)}
   if(cool>0)extras.push(`冷却中 ${cool} 部`);
-  const pc=document.getElementById('poolCount');if(pc)pc.textContent=(extras.length?`当前池子：${avail.length} 部（${extras.join('、')}）`:`当前池子：${avail.length} 部`)+` / 全部 ${LIBRARY.length} 部`;
+  const line=(extras.length?`当前可抽：${avail.length} 部（${extras.join('、')}）`:`当前可抽：${avail.length} 部`)+(actorPoolFilter?` · 只抽 ${actorPoolFilter}`:'');
+  const pc=document.getElementById('poolCount');if(pc)pc.textContent=line;
+  const pi=document.getElementById('poolInfo');if(pi)pi.textContent=line;
+  const apb=document.getElementById('actorPoolBar');
+  if(apb){apb.style.display=actorPoolFilter?'flex':'none';const an=document.getElementById('actorPoolName');if(an)an.textContent=actorPoolFilter}
   updateStats();
 }
 function getCooldowns(){
@@ -420,8 +483,11 @@ function refreshCooldown(){
 }
 setInterval(()=>{if(!rolling)updateCount()},1000);
 function getDrawPool(){
-  const pool=getPool();
-  return noRepeat?pool.filter(x=>!seenCodes.includes(x.code)):pool;
+  let pool=getPool();
+  if(noRepeat)pool=pool.filter(x=>!seenCodes.includes(x.code));
+  if(skipSkipped)pool=pool.filter(x=>!skippedCodes.includes(x.code));
+  if(skipWatched)pool=pool.filter(x=>!isWatched(x.code));
+  return pool;
 }
 function pickWeighted(pool){
   const weighted=[];
@@ -448,6 +514,7 @@ function startRoll(pool){
 }
 function draw(){
   if(rolling)return;
+  const markFilter=x=>!(skipWatched&&isWatched(x.code))&&!(skipSkipped&&skippedCodes.includes(x.code));
   let pool=getDrawPool().filter(x=>cooldownLeftOf(x.code)<=0);
   if(!pool.length){
     const base=getPool();
@@ -455,11 +522,23 @@ function draw(){
     if(noRepeat){
       const avail=getDrawPool().length;
       if(avail>0)return alert(`当前池子里的 ${avail} 部都还在冷却中（抽到后 ${COOLDOWN_MS/60000} 分钟内不会重复抽到），请稍后再抽。`);
+      const unmarked=base.filter(markFilter);
+      if(!unmarked.length&&(skipWatched||skipSkipped))return alert('当前筛选下可抽的作品都已被标记为已看或暂不抽，请关闭对应开关或清除标记。');
       if(!confirm(`当前筛选下 ${base.length} 部都抽过了，要重置已抽记录重新开始吗？`))return;
-      resetSeen();pool=base.filter(x=>cooldownLeftOf(x.code)<=0);
+      resetSeen();
+      pool=base.filter(x=>cooldownLeftOf(x.code)<=0&&markFilter(x));
+      if(!pool.length)return alert('当前筛选下可抽的作品都已被标记为已看或暂不抽，请关闭对应开关或清除标记。');
     }
   }
-  if(!pool.length)pool=getPool(); // 关闭不重复且全部冷却时，也在冷却内随机
+  if(!pool.length){
+    const base=getPool();
+    if(!base.length)return alert('当前筛选下没有可抽的作品');
+    if(skipWatched||skipSkipped){
+      const unmarked=base.filter(markFilter);
+      if(!unmarked.length)return alert('当前筛选下可抽的作品都已被标记为已看或暂不抽，请关闭对应开关或清除标记。');
+      pool=unmarked;
+    }else pool=base;
+  }
   if(!pool.length)return alert('当前筛选下没有可抽的作品');
   startRoll(pool);
 }
@@ -484,17 +563,39 @@ function bindCover(img,item){
   img.alt=item&&item.code||'';
 }
 function show(item){
+  currentShown=item;
   const box=document.getElementById('result');box.classList.remove('show');void box.offsetWidth;
   bindCover(document.getElementById('resultCover'),item);
   document.getElementById('code').textContent=item.code;
-  const actEl=document.getElementById('actress');actEl.textContent=item.actress||'待核实';actEl.onclick=item.actress?()=>openActor(item.actress):null;
+  const actEl=document.getElementById('actress');actEl.textContent=item.actress||'待核实';
+  actEl.onclick=item.actress?()=>setActorPool(item.actress):null;
   document.getElementById('face').textContent=item.face||'-';
   document.getElementById('clothing').textContent=item.clothing||'-';
   const noteRow=document.getElementById('noteRow');
   if(item.note){noteRow.style.display='block';document.getElementById('note').textContent=item.note}else noteRow.style.display='none';
   document.getElementById('watchLink').href=item.link||`https://missav.ws/search/${encodeURIComponent(item.code)}`;
   const jr=document.getElementById('jrLink');if(jr){if(item.jr){jr.style.display='';jr.href=item.jr}else jr.style.display='none'}
+  renderResultMarks(item);
   box.classList.add('show');
+}
+function setActorPool(name){
+  actorPoolFilter=String(name||'').trim();
+  updateCount();
+}
+function renderResultMarks(item){
+  if(!item)return;
+  const f=document.getElementById('resFavBtn');
+  if(f){const on=favorites.includes(item.code);f.textContent=on?'★ 已收藏':'☆ 收藏';f.classList.toggle('on',on);f.classList.toggle('fav-on',on)}
+  const w=document.getElementById('resWatchedBtn');
+  if(w){const on=isWatched(item.code);w.textContent=on?'✓ 已看':'○ 已看';w.classList.toggle('on',on)}
+  const s=document.getElementById('resSkipBtn');
+  if(s){const on=skippedCodes.includes(item.code);s.textContent=on?'⏭ 已跳过':'⏭ 暂不抽';s.classList.toggle('on',on);s.classList.toggle('skip-on',on)}
+}
+function toggleSkipped(code){
+  if(skippedCodes.includes(code))skippedCodes=skippedCodes.filter(c=>c!==code);else skippedCodes.push(code);
+  localStorage.setItem(KEY_SKIP,JSON.stringify(skippedCodes));
+  if(currentShown)renderResultMarks(currentShown);
+  updateCount();
 }
 function pushHistory(item){
   history.unshift({code:item.code,actress:item.actress,link:item.link,t:Date.now()});
@@ -520,14 +621,19 @@ function renderHistory(){
   });
 }
 function recordWatch(code){watchStats[code]=watchStats[code]||{count:0,views:0,last:0};watchStats[code].count++;watchStats[code].last=Date.now();localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));bumpWatchMonth(1);renderWatchStats()}
-function toggleWatched(code){
-  const h=history.find(x=>x.code===code);if(!h)return;
-  if(h.watched){h.watched=false;if(watchStats[code]&&watchStats[code].count>0)watchStats[code].count--;}
-  else{h.watched=true;watchStats[code]=watchStats[code]||{count:0,views:0,last:0};watchStats[code].count++;watchStats[code].last=Date.now();}
-  if(watchStats[code]&&watchStats[code].count<=0)delete watchStats[code];
-  localStorage.setItem(KEY_HISTORY,JSON.stringify(history));localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));
-  bumpWatchMonth(h.watched?1:-1);
+function isWatched(code){return !!(watchStats[code]&&watchStats[code].count>0)}
+function setWatchedState(code,watched){
+  const h=history.find(x=>x.code===code);
+  const cur=isWatched(code);
+  if(watched&&!cur){watchStats[code]=watchStats[code]||{count:0,views:0,last:0};watchStats[code].count++;watchStats[code].last=Date.now();bumpWatchMonth(1);}
+  else if(!watched&&cur){watchStats[code].count--;if(watchStats[code].count<=0)delete watchStats[code];bumpWatchMonth(-1);}
+  if(h){h.watched=watched;localStorage.setItem(KEY_HISTORY,JSON.stringify(history));}
+  localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));
   renderHistory();renderWatchStats();
+  if(currentShown&&currentShown.code===code)renderResultMarks(currentShown);
+}
+function toggleWatched(code){
+  setWatchedState(code,!isWatched(code));
 }
 function showHistoryItem(h){
   const item=LIBRARY.find(x=>x.code===h.code)||{code:h.code,actress:h.actress,link:h.link,rank:'-'};
@@ -635,6 +741,19 @@ function matchTagRaw(it,raw){
   return false;
 }
 function itemHasTag(it,raw){return matchTagRaw(it,raw)}
+const QUICK_EXCLUDE_LABELS={bigbreast:'巨乳/大杯',unverified:'待核实',collection:'合集',mature:'人妻'};
+const QUICK_EXCLUDE_FNS={
+  bigbreast:it=>/巨乳|大杯|G杯|H杯|Gカップ|Hカップ|巨根/.test(tagTextOf(it)),
+  unverified:it=>String(it.status||'')==='待核实'||/待核实|暂无可靠/.test([it.actress,it.face,it.note].join(' ')),
+  collection:it=>/合集|合辑|群交/.test(tagTextOf(it))||itemHasTag(it,'多人群交')||itemHasTag(it,'双女优合演'),
+  mature:it=>/人妻/.test(tagTextOf(it))
+};
+function saveExcludes(){localStorage.setItem(KEY_EXCLUDE,JSON.stringify({tags:[...excludedTags],quick:[...excludedQuick]}))}
+function isExcludedItem(it){
+  for(const t of excludedTags){if(itemHasTag(it,t))return true}
+  for(const k of excludedQuick){const fn=QUICK_EXCLUDE_FNS[k];if(fn&&fn(it))return true}
+  return false;
+}
 function itemTagList(it){
   const out=[];
   TAG_DIMS.forEach(d=>{JR_TAGS[d].tags.forEach(t=>{if(itemHasTag(it,t))out.push(t)})});
@@ -696,20 +815,23 @@ function renderTagChips(){
     const title=document.createElement('div');title.className='tag-group-title';title.textContent=JR_TAGS[d].label;group.appendChild(title);
     const chips=document.createElement('div');chips.className='tag-chips';
     shown.forEach(t=>{
-      const b=document.createElement('button');b.type='button';b.className='tag-chip'+(selectedTags.has(t)?' on':'');
+      const b=document.createElement('button');b.type='button';b.className='tag-chip'+(selectedTags.has(t)?' on':'')+(excludedTags.has(t)?' excluded':'');
       b.dataset.tag=t;b.textContent=t;
       const n=document.createElement('span');n.className='n';n.textContent=counts[t]||'';
       b.appendChild(n);
-      b.onclick=()=>{if(selectedTags.has(t))selectedTags.delete(t);else selectedTags.add(t);renderTagChips();renderLibrary()};
+      b.onclick=()=>{if(excludeMode){if(excludedTags.has(t))excludedTags.delete(t);else excludedTags.add(t);saveExcludes();}else{if(selectedTags.has(t))selectedTags.delete(t);else selectedTags.add(t);}renderTagChips();renderLibrary()};
       chips.appendChild(b);
     });
     group.appendChild(chips);box.appendChild(group);
   });
+  if(typeof document!=='undefined')document.querySelectorAll('.exclude-chip').forEach(b=>b.classList.toggle('on',excludedQuick.has(b.dataset.exq)));
   const sel=document.getElementById('jrSelectedTags');
   if(sel){sel.replaceChildren();
     selectedCollections.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='tag-chip on';b.textContent='合集:'+c+' ×';b.onclick=()=>{selectedCollections.delete(c);renderTagChips();renderLibrary()};sel.appendChild(b)});
     selectedTags.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='tag-chip on';b.textContent=t+' ×';b.onclick=()=>{selectedTags.delete(t);renderTagChips();renderLibrary()};sel.appendChild(b)});
-    sel.style.display=(selectedTags.size||selectedCollections.size)?'flex':'none';
+    excludedTags.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='tag-chip excluded';b.textContent='排除:'+t+' ×';b.onclick=()=>{excludedTags.delete(t);saveExcludes();renderTagChips();renderLibrary()};sel.appendChild(b)});
+    excludedQuick.forEach(k=>{const b=document.createElement('button');b.type='button';b.className='tag-chip excluded';b.textContent='排除:'+(QUICK_EXCLUDE_LABELS[k]||k)+' ×';b.onclick=()=>{excludedQuick.delete(k);saveExcludes();renderTagChips();renderLibrary()};sel.appendChild(b)});
+    sel.style.display=(selectedTags.size||selectedCollections.size||excludedTags.size||excludedQuick.size)?'flex':'none';
   }
 }
 function tagMatches(it){for(const t of selectedTags){if(!itemHasTag(it,t))return false}for(const c of selectedCollections){if(!collectionsOf(it).includes(c))return false}return true}
@@ -724,13 +846,14 @@ function getFilteredLibrary(){
     const matchActress=!actress||(item.actress||'').trim()===actress;
     const matchFace=!face||tagTextOf(item).toLowerCase().includes(face);
     const matchClothing=!clothing||tagTextOf(item).toLowerCase().includes(clothing);
-    return matchSearch&&matchActress&&matchFace&&matchClothing&&tagMatches(item);
+    return matchSearch&&matchActress&&matchFace&&matchClothing&&tagMatches(item)&&!isExcludedItem(item);
   });
 }
 function toggleFavorite(code){
   if(favorites.includes(code))favorites=favorites.filter(c=>c!==code);else favorites.unshift(code);
   localStorage.setItem(KEY_FAV,JSON.stringify(favorites));
   renderLibrary();
+  if(currentShown&&currentShown.code===code)renderResultMarks(currentShown);
 }
 function renderFavorites(){
   const box=document.getElementById('favList');if(!box)return;box.replaceChildren();
@@ -817,7 +940,7 @@ let renderLimit=RENDER_STEP,renderSig='';
 function currentFilterSig(){
   return [document.getElementById('librarySearch').value,document.getElementById('filterActress').value,
     document.getElementById('filterFace').value,document.getElementById('filterClothing').value,
-    document.getElementById('librarySort').value,[...selectedTags].join(','),[...selectedCollections].join(',')].join('|');
+    document.getElementById('librarySort').value,[...selectedTags].join(','),[...selectedCollections].join(','),[...excludedTags].join(','),[...excludedQuick].join(',')].join('|');
 }
 function renderLibrary(){
   const list=document.getElementById('libraryList'),sort=document.getElementById('librarySort').value;
@@ -839,6 +962,12 @@ function renderLibrary(){
     const rank=document.createElement('span');rank.className='rank-badge rank-'+(item.rank||'C');rank.textContent=item.rank||'-';rank.style.marginBottom='0';top.append(code,rank);
     const info=document.createElement('div');info.className='library-info';
     [['演员',item.actress||'待核实'],['服装',item.clothing||'-'],['脸型',item.face||'-'],['备注',item.note||'-']].forEach(([label,value])=>{const line=document.createElement('div');line.appendChild(document.createTextNode(label+'：'));const vs=document.createElement('span');vs.textContent=value;if(label==='演员'&&item.actress){vs.className='actor-link';vs.onclick=()=>openActor(item.actress)}line.appendChild(vs);info.appendChild(line)});
+    const markLine=document.createElement('div');markLine.style.marginTop='6px';
+    const mw=document.createElement('button');mw.type='button';mw.className='mini-mark'+(isWatched(item.code)?' on':'');mw.textContent=isWatched(item.code)?'✓ 已看':'○ 已看';
+    mw.onclick=()=>{toggleWatched(item.code);const on=isWatched(item.code);mw.className='mini-mark'+(on?' on':'');mw.textContent=on?'✓ 已看':'○ 已看'};
+    const ms=document.createElement('button');ms.type='button';ms.className='mini-mark'+(skippedCodes.includes(item.code)?' skip-on':'');ms.textContent=skippedCodes.includes(item.code)?'⏭ 已跳过':'⏭ 暂不抽';
+    ms.onclick=()=>{toggleSkipped(item.code);const on=skippedCodes.includes(item.code);ms.className='mini-mark'+(on?' skip-on':'');ms.textContent=on?'⏭ 已跳过':'⏭ 暂不抽'};
+    markLine.append(mw,ms);info.appendChild(markLine);
     const actions=document.createElement('div');actions.className='library-actions';
     const view=document.createElement('button');view.className='view-btn';view.textContent='查看作品';view.onclick=()=>window.open(item.link||`https://missav.ws/search/${encodeURIComponent(item.code)}`,'_blank','noopener');
     const fav=document.createElement('button');fav.className='fav-btn'+(favorites.includes(item.code)?' on':'');fav.textContent=favorites.includes(item.code)?'★ 已收藏':'☆ 收藏';fav.title='加入/移出收藏清单';fav.onclick=()=>toggleFavorite(item.code);
@@ -933,13 +1062,33 @@ document.getElementById('clearFilters').onclick=()=>{
   document.getElementById('filterActress').value='';
   document.getElementById('filterFace').value='';
   document.getElementById('filterClothing').value='';
-  selectedTags.clear();selectedCollections.clear();
+  selectedTags.clear();selectedCollections.clear();excludedTags.clear();excludedQuick.clear();saveExcludes();
+  excludeMode=false;const em=document.getElementById('excludeMode');if(em)em.checked=false;
+  const ts=document.getElementById('topSearch');if(ts)ts.value='';
   renderLibrary();
 };
 document.getElementById('undoBtn').onclick=undoLast;
 document.getElementById('addBtn').onclick=openAddDialog;
 document.getElementById('cancelAdd').onclick=()=>{editingCode=null;dlg.close()};
 document.getElementById('drawBtn').addEventListener('click',draw);
+document.getElementById('resFavBtn').addEventListener('click',()=>{if(currentShown)toggleFavorite(currentShown.code)});
+document.getElementById('resWatchedBtn').addEventListener('click',()=>{if(currentShown)toggleWatched(currentShown.code)});
+document.getElementById('resSkipBtn').addEventListener('click',()=>{if(currentShown)toggleSkipped(currentShown.code)});
+document.getElementById('actorPageBtn').addEventListener('click',()=>{if(currentShown&&currentShown.actress)openActor(currentShown.actress)});
+document.getElementById('actorPoolClear').addEventListener('click',()=>{actorPoolFilter='';updateCount()});
+document.getElementById('skipWatchedChk').checked=skipWatched;
+document.getElementById('skipSkippedChk').checked=skipSkipped;
+document.getElementById('skipWatchedChk').addEventListener('change',e=>{skipWatched=e.target.checked;localStorage.setItem(KEY_SKIP_WATCHED,skipWatched?'1':'0');updateCount()});
+document.getElementById('skipSkippedChk').addEventListener('change',e=>{skipSkipped=e.target.checked;localStorage.setItem(KEY_SKIP_SKIPPED,skipSkipped?'1':'0');updateCount()});
+document.getElementById('excludeMode').addEventListener('change',e=>{excludeMode=e.target.checked});
+document.querySelectorAll('.exclude-chip').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.exq;if(excludedQuick.has(k))excludedQuick.delete(k);else excludedQuick.add(k);saveExcludes();renderTagChips();renderLibrary()}));
+document.getElementById('topSearch').addEventListener('input',e=>{
+  const lib=document.getElementById('librarySearch');lib.value=e.target.value;
+  const active=document.querySelector('.page.active');
+  if(active&&active.id!=='libraryPage')switchPage('libraryPage');
+  renderLibrary();
+});
+document.getElementById('librarySearch').addEventListener('input',()=>{const ts=document.getElementById('topSearch');if(ts)ts.value=document.getElementById('librarySearch').value});
 document.getElementById('againBtn').addEventListener('click',draw);
 document.getElementById('resetWatchBtn').addEventListener('click',()=>{if(!confirm('确定清空全部观看统计？'))return;watchStats={};localStorage.setItem(KEY_WATCH,'{}');ensureDrawStats();drawStats.watchByMonth={};saveDrawStats();history.forEach(h=>{h.watched=false});localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory();renderWatchStats()});
 document.getElementById('clearHistoryBtn').addEventListener('click',()=>{if(!confirm('确定清空全部抽取历史？'))return;history=[];localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()});
