@@ -248,7 +248,7 @@ button,a,input,select{touch-action:manipulation}
   <div id="libraryPage" class="page">
     <div class="library-heading"><h2>我的片库</h2><span style="color:var(--muted);font-size:.75rem">作品管理</span></div>
     <div class="library-stats">
-      <div class="stat-card"><div class="stat-number" id="totalCount">0</div><div class="stat-label">全部作品</div></div>
+      <div class="stat-card"><div class="stat-number" id="totalCount">2941</div><div class="stat-label">全部作品</div></div>
     </div>
     <div class="library-tools">
       <input id="librarySearch" aria-label="搜索番号、演员、备注、标签" placeholder="搜索番号、演员、备注、标签...">
@@ -421,8 +421,10 @@ async function undoLast(){
   updateUndoButton();
   alert('已撤销：'+action.label);
 }
+const TOTAL_HINT=2941; // 片库总数提示：后台加载期间先显示这个数，加载完成后以实际为准
 let BASE_CORE=[],BASE_DEFERRED=[];
-let _deferredLoading=false;
+let _deferredLoading=false,_deferredFailed=false,_libReady=false;
+function displayTotal(){return (_libReady||_deferredFailed)?LIBRARY.length:Math.max(LIBRARY.length,TOTAL_HINT)}
 function fetchDataFile(f){
   return fetch(f,{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]);
 }
@@ -434,6 +436,7 @@ function rebuildLibrary(){
   invalidateTagCache();
 }
 async function initLibrary(){
+  _libReady=BASE_DEFERRED.length>0||_deferredFailed;
   try{
     const coreFiles=['./data.json','./data-javranking.json','./data-jable.json'];
     const results=await Promise.all(coreFiles.map(fetchDataFile));
@@ -445,12 +448,12 @@ async function initLibrary(){
   loadDeferredLibrary();
 }
 function loadDeferredLibrary(){
-  if(BASE_DEFERRED.length||_deferredLoading)return;
+  if(BASE_DEFERRED.length||_deferredLoading||_deferredFailed)return;
   _deferredLoading=true;
   fetchDataFile('./data-javdb.json').then(json=>{
     _deferredLoading=false;
-    if(!Array.isArray(json)||!json.length)return;
-    BASE_DEFERRED=json;
+    if(!Array.isArray(json)||!json.length){_deferredFailed=true;_libReady=true;updateCount();renderLibrary();return}
+    BASE_DEFERRED=json;_libReady=true;
     rebuildLibrary();
     if(typeof pruneSeen==='function')pruneSeen();
     if(typeof pruneCooldowns==='function')pruneCooldowns();
@@ -518,7 +521,9 @@ function updateCount(){
   if(skipWatched){const wc=all.filter(x=>isWatched(x.code)).length;if(wc>0)extras.push(`已看 ${wc} 部`)}
   if(skipSkipped){const sc=all.filter(x=>skippedCodes.includes(x.code)).length;if(sc>0)extras.push(`暂不抽 ${sc} 部`)}
   if(cool>0)extras.push(`冷却中 ${cool} 部`);
-  const line=(extras.length?`当前可抽：${avail.length} 部（${extras.join('、')}）`:`当前可抽：${avail.length} 部`)+(actorPoolFilter?` · 只抽 ${actorPoolFilter}`:'');
+  let line;
+  if(!_libReady)line=`正在加载片库… / 全部 ${displayTotal()} 部`;
+  else line=(extras.length?`当前可抽：${avail.length} 部（${extras.join('、')}）`:`当前可抽：${avail.length} 部`)+` / 全部 ${displayTotal()} 部`+(actorPoolFilter?` · 只抽 ${actorPoolFilter}`:'');
   const pc=document.getElementById('poolCount');if(pc)pc.textContent=line;
   const pi=document.getElementById('poolInfo');if(pi)pi.textContent=line;
   const apb=document.getElementById('actorPoolBar');
@@ -579,6 +584,7 @@ function startRoll(pool){
 }
 function draw(){
   if(rolling)return;
+  if(!_libReady){alert('片库还在后台加载，请稍等一两秒再抽');return}
   const markFilter=x=>!(skipWatched&&isWatched(x.code))&&!(skipSkipped&&skippedCodes.includes(x.code));
   let pool=getDrawPool().filter(x=>cooldownLeftOf(x.code)<=0);
   if(!pool.length){
@@ -775,7 +781,7 @@ function renderWatchStats(){
   box.appendChild(monSec);
 }
 function updateStats(){
-  document.getElementById('totalCount').textContent=LIBRARY.length;
+  document.getElementById('totalCount').textContent=displayTotal();
   const sc=document.getElementById('sCount');if(sc)sc.textContent=LIBRARY.filter(x=>x.rank==='S').length;
   const ac=document.getElementById('aCount');if(ac)ac.textContent=LIBRARY.filter(x=>x.rank==='A').length;
 }
@@ -798,7 +804,7 @@ const _tagTextCache=new WeakMap();
 const _itemTagCache=new WeakMap();
 let _tagUiSig='';
 let _tagChipsTimer=null;
-function scheduleIdle(fn){if(typeof requestIdleCallback==='function')requestIdleCallback(fn,{timeout:300});else setTimeout(fn,30)}
+function scheduleIdle(fn){if(typeof requestIdleCallback==='function')requestIdleCallback(fn,{timeout:120});else setTimeout(fn,0)}
 function tagTextOf(it){let v=_tagTextCache.get(it);if(v!==undefined)return v;v=[it.code,it.actress,it.face,it.clothing,it.note].concat(Array.isArray(it.tags)?it.tags:[]).map(x=>String(x||'').toUpperCase()).join(' ');_tagTextCache.set(it,v);return v}
 const JR_TAG_RULES_RE={};for(const k in JR_TAG_RULES){try{JR_TAG_RULES_RE[k]=new RegExp(JR_TAG_RULES[k])}catch(e){}}
 function matchTagRaw(it,raw){
@@ -850,7 +856,9 @@ function collectionList(){
   return [...set].sort((a,b)=>{const ka=collectionSortKey(a),kb=collectionSortKey(b);return ka[0]-kb[0]||ka[1]-kb[1]||a.localeCompare(b)});
 }
 let _tagCountsCache=null;
-function invalidateTagCache(){_tagCountsCache=null;_tagUiSig='';}
+let _tagBuildToken=0;
+let _tagBuild=null;
+function invalidateTagCache(){_tagCountsCache=null;_tagUiSig='';_tagBuildToken++;_tagBuild=null;}
 function tagCounts(){
   if(_tagCountsCache)return _tagCountsCache;
   const counts={};
@@ -858,8 +866,29 @@ function tagCounts(){
   _tagCountsCache=counts;
   return counts;
 }
+function computeTagCountsChunked(cb){
+  if(_tagCountsCache!==null){cb&&cb();return}
+  if(_tagBuild){if(cb)_tagBuild.cbs.push(cb);return}
+  const token=_tagBuildToken;
+  const items=LIBRARY.slice();
+  const counts={};let i=0;
+  const build={cbs:cb?[cb]:[]};_tagBuild=build;
+  const step=()=>{
+    if(token!==_tagBuildToken)return;
+    const end=Math.min(items.length,i+150);
+    for(;i<end;i++){itemTagList(items[i]).forEach(t=>{counts[t]=(counts[t]||0)+1})}
+    if(i<items.length){scheduleIdle(step)}
+    else{
+      if(_tagCountsCache===null)_tagCountsCache=counts;
+      if(_tagBuild===build)_tagBuild=null;
+      build.cbs.forEach(fn=>{try{fn&&fn()}catch(e){}});
+    }
+  };
+  scheduleIdle(step);
+}
 function renderTagChips(){
-  const counts=tagCounts();
+  if(_tagCountsCache===null){computeTagCountsChunked(renderTagChips);return}
+  const counts=_tagCountsCache;
   const sig=JSON.stringify(counts)+'|'+[...selectedTags].join(',')+'|'+[...selectedCollections].join(',')+'|'+[...excludedTags].join(',')+'|'+[...excludedQuick].join(',')+'|'+(excludeMode?'1':'0');
   if(sig===_tagUiSig)return;
   _tagUiSig=sig;
@@ -1016,6 +1045,14 @@ function currentFilterSig(){
 }
 function renderLibrary(){
   const list=document.getElementById('libraryList'),sort=document.getElementById('librarySort').value;
+  if(!_libReady){
+    updateStats();
+    list.replaceChildren();
+    const e=document.createElement('div');e.className='empty-library';e.textContent='正在加载片库…';
+    list.appendChild(e);
+    const fr=document.getElementById('filterResultCount');if(fr)fr.textContent='正在加载…';
+    return;
+  }
   const sig=currentFilterSig();
   if(sig!==renderSig){renderSig=sig;renderLimit=RENDER_STEP;}
   let items=getFilteredLibrary();
@@ -1024,9 +1061,9 @@ function renderLibrary(){
   if(sort==='rank'){const order={S:1,A:2,B:3,C:4};items.sort((a,b)=>(order[a.rank]||5)-(order[b.rank]||5))}
   updateStats();populateActressFilter();
   if(_tagCountsCache!==null)renderTagChips();
-  else{clearTimeout(_tagChipsTimer);_tagChipsTimer=setTimeout(()=>{if(_tagCountsCache===null)tagCounts();renderTagChips()},30)}
+  else computeTagCountsChunked(()=>renderTagChips());
   renderFavorites();
-  document.getElementById('filterResultCount').textContent=`匹配 ${items.length} / ${LIBRARY.length}`;
+  document.getElementById('filterResultCount').textContent=`匹配 ${items.length} / ${displayTotal()}`;
   list.replaceChildren();
   if(!items.length){const empty=document.createElement('div');empty.className='empty-library';empty.textContent=LIBRARY.length?'没有找到符合条件的作品':'片库还是空的，点击上方添加番号';list.appendChild(empty);return}
   items.slice(0,renderLimit).forEach(item=>{
