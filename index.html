@@ -236,8 +236,8 @@ button,a,input,select{touch-action:manipulation}
         <button class="mark-btn" id="resSkipBtn" type="button">⏭ 暂不抽</button>
       </div>
       <div class="actions">
-        <a class="btn-link" id="watchLink" href="#" target="_blank" rel="noopener">查看作品</a>
-        <a class="btn-again" id="jrLink" href="#" target="_blank" rel="noopener" style="display:none">JavRanking</a>
+        <a class="btn-link" id="watchLink" href="#" target="_blank" rel="noopener">观看作品</a>
+        <a class="btn-again" id="jrLink" href="#" target="_blank" rel="noopener" style="display:none">下载视频</a>
         <button class="btn-again" id="againBtn">再抽一次</button>
       </div>
     </div>
@@ -1217,7 +1217,7 @@ function renderLibrary(){
     ms.onclick=()=>{toggleSkipped(item.code);const on=skippedCodes.includes(item.code);ms.className='mini-mark'+(on?' skip-on':'');ms.textContent=on?'⏭ 已跳过':'⏭ 暂不抽'};
     markLine.append(mw,ms);info.appendChild(markLine);
     const actions=document.createElement('div');actions.className='library-actions';
-    const view=document.createElement('button');view.className='view-btn';view.textContent='查看作品';view.onclick=()=>window.open(item.link||`https://missav.ws/search/${encodeURIComponent(item.code)}`,'_blank','noopener');
+    const view=document.createElement('button');view.className='view-btn';view.textContent='观看作品';view.onclick=()=>window.open(item.link||`https://missav.ws/search/${encodeURIComponent(item.code)}`,'_blank','noopener');
     const fav=document.createElement('button');fav.className='fav-btn'+(favorites.includes(item.code)?' on':'');fav.textContent=favorites.includes(item.code)?'★ 已收藏':'☆ 收藏';fav.title='加入/移出收藏清单';fav.onclick=()=>toggleFavorite(item.code);
     const edit=document.createElement('button');edit.textContent='编辑';edit.onclick=()=>editLibraryItem(item.code);
     const del=document.createElement('button');del.className='delete-btn';del.textContent='删除';del.onclick=()=>deleteLibraryItem(item.code);
