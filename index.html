@@ -395,12 +395,17 @@ function dedupeByCode(list){
 function mergeByCode(baseList,customList){
   const map=new Map(),deleted=new Set(getDeleted().map(normalize));
   dedupeByCode(baseList).forEach(item=>map.set(normalize(item.code),item));
-  dedupeByCode(customList).forEach(item=>map.set(normalize(item.code),item));
+  dedupeByCode(customList).forEach(item=>{
+    const code=normalize(item.code),prev=map.get(code);
+    map.set(code,prev?{...prev,...item,code}:{...item,code});
+  });
   return [...map.values()].filter(item=>!deleted.has(normalize(item.code)));
 }
 function saveCustom(list){localStorage.setItem(KEY_CUSTOM,JSON.stringify(dedupeByCode(list)))}
-function takeSnapshot(label){
-  undoStack.push({label,custom:getCustom(),deleted:getDeleted()});
+function takeSnapshot(label,meta){
+  const snap={label,custom:getCustom(),deleted:getDeleted()};
+  if(meta)snap.meta=meta;
+  undoStack.push(snap);
   if(undoStack.length>50) undoStack=undoStack.slice(-50);
   localStorage.setItem(KEY_UNDO,JSON.stringify(undoStack));
   updateUndoButton();
@@ -410,6 +415,93 @@ function updateUndoButton(){
   btn.disabled=!undoStack.length;
   btn.textContent=undoStack.length?`↶ 撤销（${undoStack.length}）`:'↶ 撤销';
 }
+function migrateCodeRefs(from,to){
+  from=normalize(from);to=normalize(to);if(!from||!to||from===to)return;
+  const renameList=list=>{const out=[];(list||[]).forEach(c=>{const v=c===from?to:c;if(v&&!out.includes(v))out.push(v)});return out};
+  favorites=renameList(favorites);
+  skippedCodes=renameList(skippedCodes);
+  seenCodes=renameList(seenCodes);
+  if(watchStats[from]){
+    const src=watchStats[from],dst=watchStats[to];
+    watchStats[to]=dst
+      ?{count:(src.count||0)+(dst.count||0),views:(src.views||0)+(dst.views||0),last:Math.max(src.last||0,dst.last||0)}
+      :src;
+    delete watchStats[from];
+  }
+  history.forEach(h=>{if(h&&h.code===from)h.code=to});
+  const cds=getCooldowns();
+  if(cds[from]){cds[to]=Math.max(cds[to]||0,cds[from]);delete cds[from];saveCooldowns(cds)}
+  ensureDrawStats();
+  const drawnAt=drawStats.drawnCodes.indexOf(from);
+  if(drawnAt>=0){
+    if(drawStats.drawnCodes.includes(to))drawStats.drawnCodes.splice(drawnAt,1);
+    else drawStats.drawnCodes[drawnAt]=to;
+  }
+  localStorage.setItem(KEY_FAV,JSON.stringify(favorites));
+  localStorage.setItem(KEY_SKIP,JSON.stringify(skippedCodes));
+  localStorage.setItem(KEY_SEEN,JSON.stringify(seenCodes));
+  localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));
+  localStorage.setItem(KEY_HISTORY,JSON.stringify(history));
+  saveDrawStats();
+}
+function collectDeletedRefs(code){
+  ensureDrawStats();
+  const cds=getCooldowns();
+  return {
+    favoriteIndex:favorites.indexOf(code),
+    skippedIndex:skippedCodes.indexOf(code),
+    seenIndex:seenCodes.indexOf(code),
+    history:history.slice(),
+    watch:watchStats[code]?{...watchStats[code]}:null,
+    cooldown:cds[code]||0,
+    drawnIndex:drawStats.drawnCodes.indexOf(code)
+  };
+}
+function purgeDeletedRefs(code){
+  favorites=favorites.filter(c=>c!==code);
+  skippedCodes=skippedCodes.filter(c=>c!==code);
+  seenCodes=seenCodes.filter(c=>c!==code);
+  history=history.filter(h=>h&&h.code!==code);
+  if(watchStats[code]){
+    bumpWatchMonth(-(watchStats[code].count||0));
+    delete watchStats[code];
+  }
+  const cds=getCooldowns();
+  if(cds[code]){delete cds[code];saveCooldowns(cds)}
+  ensureDrawStats();
+  if(drawStats.drawnCodes.includes(code)){
+    drawStats.drawnCodes=drawStats.drawnCodes.filter(c=>c!==code);
+  }
+  localStorage.setItem(KEY_FAV,JSON.stringify(favorites));
+  localStorage.setItem(KEY_SKIP,JSON.stringify(skippedCodes));
+  localStorage.setItem(KEY_SEEN,JSON.stringify(seenCodes));
+  localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));
+  localStorage.setItem(KEY_HISTORY,JSON.stringify(history));
+  saveDrawStats();
+}
+function restoreDeletedRefs(code,refs){
+  if(!refs)return;
+  if(refs.favoriteIndex>=0&&!favorites.includes(code))favorites.splice(Math.min(refs.favoriteIndex,favorites.length),0,code);
+  if(refs.skippedIndex>=0&&!skippedCodes.includes(code))skippedCodes.splice(Math.min(refs.skippedIndex,skippedCodes.length),0,code);
+  if(refs.seenIndex>=0&&!seenCodes.includes(code))seenCodes.splice(Math.min(refs.seenIndex,seenCodes.length),0,code);
+  if(refs.history)history=refs.history.slice();
+  if(refs.watch&&!watchStats[code]){
+    watchStats[code]={...refs.watch};
+    bumpWatchMonth(Number(refs.watch.count)||0);
+  }
+  const cds=getCooldowns();
+  if(refs.cooldown>Date.now()&&!cds[code]){cds[code]=refs.cooldown;saveCooldowns(cds)}
+  ensureDrawStats();
+  if(refs.drawnIndex>=0&&!drawStats.drawnCodes.includes(code)){
+    drawStats.drawnCodes.splice(Math.min(refs.drawnIndex,drawStats.drawnCodes.length),0,code);
+  }
+  localStorage.setItem(KEY_FAV,JSON.stringify(favorites));
+  localStorage.setItem(KEY_SKIP,JSON.stringify(skippedCodes));
+  localStorage.setItem(KEY_SEEN,JSON.stringify(seenCodes));
+  localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));
+  localStorage.setItem(KEY_HISTORY,JSON.stringify(history));
+  saveDrawStats();
+}
 async function undoLast(){
   if(!undoStack.length)return;
   const action=undoStack.pop();
@@ -417,7 +509,12 @@ async function undoLast(){
   saveCustom(action.custom||[]);
   saveDeleted(action.deleted||[]);
   localStorage.setItem(KEY_UNDO,JSON.stringify(undoStack));
+  const meta=action.meta;
+  if(meta&&meta.renameFrom&&meta.renameTo)migrateCodeRefs(meta.renameTo,meta.renameFrom);
+  if(meta&&meta.deletedRefs)restoreDeletedRefs(meta.deletedRefs.code,meta.deletedRefs.refs);
   await initLibrary();
+  renderHistory();
+  if(currentShown)renderResultMarks(currentShown);
   updateUndoButton();
   alert('已撤销：'+action.label);
 }
@@ -466,7 +563,7 @@ async function initLibrary(){
     results.forEach(json=>{if(Array.isArray(json))BASE_CORE=BASE_CORE.concat(json.map(hydrateItem))});
   }catch(e){console.log('使用备用数据')}
   rebuildLibrary();
-  updateCount();renderLibrary();updateUndoButton();
+  updateCount();renderLibrary();renderWatchStats();updateUndoButton();
   loadDeferredLibrary();
 }
 function loadDeferredLibrary(){
@@ -474,12 +571,12 @@ function loadDeferredLibrary(){
   _deferredLoading=true;
   fetchDataFile('./data-javdb.json').then(json=>{
     _deferredLoading=false;
-    if(!Array.isArray(json)||!json.length){_deferredFailed=true;_libReady=true;updateCount();renderLibrary();loadTitles();return}
+    if(!Array.isArray(json)||!json.length){_deferredFailed=true;_libReady=true;updateCount();renderLibrary();renderWatchStats();loadTitles();return}
     BASE_DEFERRED=json.map(hydrateItem);_libReady=true;
     rebuildLibrary();
     if(typeof pruneSeen==='function')pruneSeen();
     if(typeof pruneCooldowns==='function')pruneCooldowns();
-    updateCount();renderLibrary();updateUndoButton();
+    updateCount();renderLibrary();renderWatchStats();updateUndoButton();
     renderActorPageIfOpen();
     loadTitles();
   });
@@ -611,7 +708,7 @@ function startRoll(pool){
     hintEl.textContent='抽中了！';
     markSeen(item.code);
     recordDraw(item.code);
-    show(item);pushHistory(item);
+    show(item);pushHistory(item);renderWatchStats();
     rolling=false;setItemCooldown(item.code);refreshCooldown();
     setTimeout(()=>{box.classList.remove('show')},1200);
   },ROLL_MS);
@@ -711,27 +808,31 @@ function renderHistory(){
   const el=document.getElementById('historyList');el.replaceChildren();
   document.getElementById('clearHistoryBtn').style.display=history.length?'':'none';
   if(!history.length){const empty=document.createElement('div');empty.style.color='#666';empty.style.fontSize='.85rem';empty.textContent='暂无记录';el.appendChild(empty);return}
+  const byCode=new Map((LIBRARY||[]).map(x=>[x.code,x]));
   history.forEach((h,idx)=>{
+    if(!h||!h.code)return;
+    const item=byCode.get(h.code);
+    const watched=isWatched(h.code);
     const row=document.createElement('div');row.className='history-item';
     const main=document.createElement('button');main.className='h-main';main.type='button';main.title='重新显示这条结果';
-    main.textContent=`${h.code} · ${h.actress||''}`;
+    main.textContent=`${h.code} · ${(item&&item.actress)||h.actress||''}`;
     const time=document.createElement('span');time.className='h-meta';if(h.t)time.textContent=fmtTime(h.t);main.appendChild(time);
-    main.onclick=()=>{showHistoryItem(h);const hh=history.find(x=>x.code===h.code);if(hh&&!hh.watched){hh.watched=true;recordWatch(h.code);localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()}};
+    main.onclick=()=>showHistoryItem(h);
     const ops=document.createElement('div');ops.className='h-ops';
-    const link=document.createElement('a');link.href=h.link||`https://missav.ws/search/${encodeURIComponent(h.code)}`;link.target='_blank';link.rel='noopener';link.textContent='查看';link.onclick=()=>recordWatch(h.code);
-    const view=document.createElement('button');view.className='h-view'+(h.watched?' checked':'');view.type='button';view.title='标记为已看';view.textContent=h.watched?'已看':'没看';view.onclick=()=>toggleWatched(h.code);
+    const link=document.createElement('a');link.href=(item&&item.link)||h.link||`https://missav.ws/search/${encodeURIComponent(h.code)}`;link.target='_blank';link.rel='noopener';link.textContent='查看';link.onclick=()=>{recordWatch(h.code);renderHistory()};
+    const view=document.createElement('button');view.className='h-view'+(watched?' checked':'');view.type='button';view.title=watched?'标记为未看':'标记为已看';view.textContent=watched?'已看':'没看';view.onclick=()=>toggleWatched(h.code);
     const del=document.createElement('button');del.className='h-del';del.type='button';del.title='删除这条记录';del.textContent='✕';
     del.onclick=()=>{history.splice(idx,1);localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()};
     ops.append(link,view,del);row.append(main,ops);el.appendChild(row);
   });
 }
-function recordWatch(code){watchStats[code]=watchStats[code]||{count:0,views:0,last:0};watchStats[code].count++;watchStats[code].last=Date.now();localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));bumpWatchMonth(1);renderWatchStats()}
+function recordWatch(code){watchStats[code]=watchStats[code]||{count:0,views:0,last:0};watchStats[code].count++;watchStats[code].last=Date.now();localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));const h=history.find(x=>x&&x.code===code);if(h&&!h.watched){h.watched=true;localStorage.setItem(KEY_HISTORY,JSON.stringify(history))}bumpWatchMonth(1);renderWatchStats()}
 function isWatched(code){return !!(watchStats[code]&&watchStats[code].count>0)}
 function setWatchedState(code,watched){
   const h=history.find(x=>x.code===code);
   const cur=isWatched(code);
   if(watched&&!cur){watchStats[code]=watchStats[code]||{count:0,views:0,last:0};watchStats[code].count++;watchStats[code].last=Date.now();bumpWatchMonth(1);}
-  else if(!watched&&cur){watchStats[code].count--;if(watchStats[code].count<=0)delete watchStats[code];bumpWatchMonth(-1);}
+  else if(!watched&&cur){const wc=watchStats[code];bumpWatchMonth(-(wc.count||1));delete watchStats[code];}
   if(h){h.watched=watched;localStorage.setItem(KEY_HISTORY,JSON.stringify(history));}
   localStorage.setItem(KEY_WATCH,JSON.stringify(watchStats));
   renderHistory();renderWatchStats();
@@ -751,9 +852,10 @@ function renderWatchStats(){
   const mk=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el};
   const watchCodes=Object.keys(watchStats||{}).filter(c=>watchStats[c]&&watchStats[c].count>0);
   const totalWatch=watchCodes.reduce((a,c)=>a+watchStats[c].count,0);
-  const drawnUnique=drawStats.drawnCodes.length;
+  const drawnSet=new Set((drawStats.drawnCodes||[]).filter(c=>typeof c==='string'));
+  const drawnUnique=drawnSet.size;
   const draws=drawStats.draws||0;
-  const hit=drawnUnique?Math.round(watchCodes.length/drawnUnique*100):0;
+  const hit=drawnUnique?Math.min(100,Math.round(watchCodes.filter(c=>drawnSet.has(c)).length/drawnUnique*100)):0;
   box.innerHTML='';
   [['总抽选次数',draws],['总已看次数',totalWatch],['命中率',hit+'%'],['抽过作品',drawnUnique]].forEach(([label,value])=>{
     const c=mk('div','watch-card');c.append(mk('div','watch-number',value),mk('div','watch-label',label));box.appendChild(c);
@@ -979,8 +1081,8 @@ function getFilteredLibrary(){
     const matchSearch=!search||fields.some(x=>x.includes(search));
     const matchOnlyFav=!onlyFavorites||favorites.includes(item.code);
     const matchActress=!actress||(item.actress||'').trim()===actress;
-    const matchFace=!face||tagTextOf(item).toLowerCase().includes(face);
-    const matchClothing=!clothing||tagTextOf(item).toLowerCase().includes(clothing);
+    const matchFace=!face||String(item.face||'').toLowerCase().includes(face);
+    const matchClothing=!clothing||String(item.clothing||'').toLowerCase().includes(clothing);
     return matchSearch&&matchOnlyFav&&matchActress&&matchFace&&matchClothing&&tagMatches(item)&&!isExcludedItem(item);
   });
 }
@@ -1066,7 +1168,7 @@ function randomPickFromCurrent(){
   const items=getFilteredLibrary();if(!items.length)return alert('当前筛选下没有作品');
   const item=items[Math.floor(Math.random()*items.length)];
   document.querySelector('.nav-tabs [data-page="drawPage"]').click();
-  markSeen(item.code);recordDraw(item.code);setItemCooldown(item.code);pushHistory(item);
+  markSeen(item.code);recordDraw(item.code);setItemCooldown(item.code);pushHistory(item);renderWatchStats();
   show(item);
   document.getElementById('result').scrollIntoView&&document.getElementById('result').scrollIntoView({behavior:'smooth',block:'center'});
 }
@@ -1145,29 +1247,59 @@ function editLibraryItem(code){
   document.getElementById('fNote').value=item.note||'';
   document.getElementById('dialogTitle').textContent='编辑番号';dlg.showModal();
 }
-document.getElementById('addForm').onsubmit=function(e){
+document.getElementById('addForm').onsubmit=async function(e){
   e.preventDefault();
+  const form=e.target;
   const code=normalize(document.getElementById('fCode').value);if(!code)return;
   const duplicate=LIBRARY.find(x=>normalize(x.code)===code);
   if(duplicate&&code!==editingCode){alert(`番号 ${code} 已存在，不能重复添加。`);return}
   const oldCode=editingCode;
-  const entry={code,actress:document.getElementById('fActress').value.trim()||'待核实',status:'已确认',face:document.getElementById('fFace').value.trim()||'待评估',clothing:document.getElementById('fClothing').value.trim()||'常规',rank:document.getElementById('fRank').value,link:`https://missav.ws/search/${encodeURIComponent(code)}`,note:document.getElementById('fNote').value.trim()};
-  takeSnapshot(oldCode?'编辑作品 '+oldCode:'添加作品 '+code);
+  const existing=oldCode?LIBRARY.find(x=>normalize(x.code)===oldCode):null;
+  const fields={
+    code,
+    actress:document.getElementById('fActress').value.trim()||'待核实',
+    face:document.getElementById('fFace').value.trim()||'待评估',
+    clothing:document.getElementById('fClothing').value.trim()||'常规',
+    rank:document.getElementById('fRank').value,
+    note:document.getElementById('fNote').value.trim()
+  };
+  let entry;
+  if(existing){
+    entry={...existing,...fields};
+    if(oldCode&&oldCode!==code){
+      const oldDefault=`https://missav.ws/search/${encodeURIComponent(oldCode)}`;
+      if(!existing.link||existing.link===oldDefault)entry.link=`https://missav.ws/search/${encodeURIComponent(code)}`;
+    }
+    if(!entry.link)entry.link=`https://missav.ws/search/${encodeURIComponent(code)}`;
+    if(!entry.status)entry.status='已确认';
+  }else{
+    entry={...fields,status:'已确认',link:`https://missav.ws/search/${encodeURIComponent(code)}`};
+  }
+  const renamed=!!(oldCode&&oldCode!==code);
+  takeSnapshot(oldCode?'编辑作品 '+oldCode:'添加作品 '+code,renamed?{renameFrom:oldCode,renameTo:code}:null);
   const custom=getCustom().filter(x=>normalize(x.code)!==oldCode&&normalize(x.code)!==code);
   custom.unshift(entry);saveCustom(custom);
   const deleted=getDeleted();
-  if(oldCode&&oldCode!==code&&!deleted.map(normalize).includes(oldCode))deleted.push(oldCode);
+  if(renamed&&!deleted.map(normalize).includes(oldCode))deleted.push(oldCode);
   saveDeleted(deleted.filter(x=>normalize(x)!==code));
-  editingCode=null;dlg.close();this.reset();
+  if(renamed)migrateCodeRefs(oldCode,code);
+  editingCode=null;dlg.close();form.reset();
   document.getElementById('dialogTitle').textContent='添加 / 更新番号';
-  initLibrary();alert('保存成功！');
+  await initLibrary();
+  renderHistory();
+  alert('保存成功！');
 };
 function deleteLibraryItem(code){
   if(!confirm(`确定删除 ${code} 吗？`))return;
-  const normalized=normalize(code);takeSnapshot('删除作品 '+normalized);
+  const normalized=normalize(code);
+  ensureDrawStats();
+  const refs=collectDeletedRefs(normalized);
+  takeSnapshot('删除作品 '+normalized,{deletedRefs:{code:normalized,refs}});
   const deleted=getDeleted();if(!deleted.map(normalize).includes(normalized))deleted.push(normalized);
   saveDeleted(deleted);saveCustom(getCustom().filter(x=>normalize(x.code)!==normalized));
-  LIBRARY=LIBRARY.filter(x=>normalize(x.code)!==normalized);invalidateTagCache();updateCount();renderLibrary();
+  purgeDeletedRefs(normalized);
+  LIBRARY=LIBRARY.filter(x=>normalize(x.code)!==normalized);invalidateTagCache();updateCount();renderLibrary();renderHistory();renderWatchStats();
+  if(currentShown&&normalize(currentShown.code)===normalized)renderResultMarks(currentShown);
 }
 function readFileText(file){
   if(file&&typeof file.text==='function')return file.text();
@@ -1326,7 +1458,7 @@ if(installBtn){
   if(isStandaloneMode())installBtn.style.display='none';
 }
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-ensureDrawStats();initLibrary().then(()=>{pruneSeen();pruneCooldowns();updateCount();renderActorPageIfOpen();});renderHistory();renderWatchStats();updateUndoButton();refreshCooldown();document.getElementById('libSyncRow').classList.toggle('off',!syncFilter);
+ensureDrawStats();initLibrary().then(()=>{pruneSeen();pruneCooldowns();updateCount();renderActorPageIfOpen();});renderHistory();updateUndoButton();refreshCooldown();document.getElementById('libSyncRow').classList.toggle('off',!syncFilter);
 (function(){const action=new URLSearchParams(location.search).get('action');if(action==='library')switchPage('libraryPage');else if(action==='draw')switchPage('drawPage');})();
 </script>
 </body>
