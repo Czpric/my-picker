@@ -248,7 +248,7 @@ button,a,input,select{touch-action:manipulation}
   <div id="libraryPage" class="page">
     <div class="library-heading"><h2>我的片库</h2><span style="color:var(--muted);font-size:.75rem">作品管理</span></div>
     <div class="library-stats">
-      <div class="stat-card"><div class="stat-number" id="totalCount">2941</div><div class="stat-label">全部作品</div></div>
+      <div class="stat-card"><div class="stat-number" id="totalCount">…</div><div class="stat-label">全部作品</div></div>
     </div>
     <div class="library-tools">
       <input id="librarySearch" aria-label="搜索番号、演员、备注、标签" placeholder="搜索番号、演员、备注、标签...">
@@ -421,10 +421,10 @@ async function undoLast(){
   updateUndoButton();
   alert('已撤销：'+action.label);
 }
-const TOTAL_HINT=2941; // 片库总数提示：后台加载期间先显示这个数，加载完成后以实际为准
+let TOTAL_HINT=0; // 由 data-meta.json 提供；后台加载 JAVDB 数据期间先用它显示总数
 let BASE_CORE=[],BASE_DEFERRED=[];
 let _deferredLoading=false,_deferredFailed=false,_libReady=false;
-function displayTotal(){return (_libReady||_deferredFailed)?LIBRARY.length:Math.max(LIBRARY.length,TOTAL_HINT)}
+function displayTotal(){if(_libReady||_deferredFailed)return LIBRARY.length;return TOTAL_HINT>0?Math.max(LIBRARY.length,TOTAL_HINT):LIBRARY.length}
 function fetchDataFile(f){
   return fetch(f,{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]);
 }
@@ -439,7 +439,11 @@ async function initLibrary(){
   _libReady=BASE_DEFERRED.length>0||_deferredFailed;
   try{
     const coreFiles=['./data.json','./data-javranking.json','./data-jable.json'];
-    const results=await Promise.all(coreFiles.map(fetchDataFile));
+    const [meta,...results]=await Promise.all([fetchDataFile('./data-meta.json'),...coreFiles.map(fetchDataFile)]);
+    if(meta&&typeof meta==='object'&&!Array.isArray(meta)){
+      if(typeof meta.total==='number')TOTAL_HINT=meta.total;
+      else if(meta.files)TOTAL_HINT=Object.values(meta.files).reduce((a,b)=>a+(Number(b)||0),0);
+    }
     BASE_CORE=[];
     results.forEach(json=>{if(Array.isArray(json))BASE_CORE=BASE_CORE.concat(json)});
   }catch(e){console.log('使用备用数据')}

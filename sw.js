@@ -1,8 +1,8 @@
-const CACHE = 'av-picker-v18';
+const CACHE = 'av-picker-v19';
 const COVER_CACHE = 'av-covers-v1';
 const ASSETS = [
   './index.html', './manifest.json',
-  './data.json', './data-javranking.json', './data-javdb.json', './data-jable.json',
+  './data.json', './data-meta.json', './data-javranking.json', './data-javdb.json', './data-jable.json',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'
 ];
 const COVER_HOSTS = ['static.javranking.cc', 'pics.dmm.co.jp', 'fourhoi.com'];
