@@ -338,6 +338,7 @@ const KEY_SKIP='av_skipped_v1';
 const KEY_SKIP_WATCHED='av_skip_watched';
 const KEY_SKIP_SKIPPED='av_skip_skipped';
 const KEY_EXCLUDE='av_excludes_v1';
+const KEY_EXCLUDE_MODE='av_exclude_mode';
 const COOLDOWN_MS=5*60*1000; // 同一部作品抽到后，这么久之内不会再抽到
 const ROLL_MS=1100;
 let LIBRARY=[...FALLBACK_DATA],filter='all',editingCode=null;
@@ -357,7 +358,7 @@ let skipWatched=localStorage.getItem(KEY_SKIP_WATCHED)!=='0';
 let skipSkipped=localStorage.getItem(KEY_SKIP_SKIPPED)!=='0';
 let actorPoolFilter='';
 let currentShown=null;
-let excludeMode=false;
+let excludeMode=localStorage.getItem(KEY_EXCLUDE_MODE)==='1';
 const _ex=safeParse(localStorage.getItem(KEY_EXCLUDE),{});
 let excludedTags=new Set(Array.isArray(_ex.tags)?_ex.tags:[]);
 let excludedQuick=new Set(Array.isArray(_ex.quick)?_ex.quick:[]);
@@ -1071,7 +1072,20 @@ function renderTagChips(){
       b.dataset.tag=t;b.textContent=t;
       const n=document.createElement('span');n.className='n';n.textContent=counts[t]||'';
       b.appendChild(n);
-      b.onclick=()=>{if(excludeMode){if(excludedTags.has(t))excludedTags.delete(t);else excludedTags.add(t);saveExcludes();}else{if(selectedTags.has(t))selectedTags.delete(t);else selectedTags.add(t);}renderTagChips();renderLibrary()};
+      b.onclick=()=>{
+        const em=document.getElementById('excludeMode');
+        const excluding=em?em.checked:excludeMode;
+        excludeMode=excluding;
+        if(excluding){
+          selectedTags.delete(t);
+          if(excludedTags.has(t))excludedTags.delete(t);else excludedTags.add(t);
+        }else{
+          excludedTags.delete(t);
+          if(selectedTags.has(t))selectedTags.delete(t);else selectedTags.add(t);
+        }
+        saveExcludes();
+        renderTagChips();renderLibrary();
+      };
       chips.appendChild(b);
     });
     group.appendChild(chips);box.appendChild(group);
@@ -1427,7 +1441,7 @@ document.getElementById('clearFilters').onclick=()=>{
   document.getElementById('filterFace').value='';
   document.getElementById('filterClothing').value='';
   selectedTags.clear();selectedCollections.clear();excludedTags.clear();excludedQuick.clear();saveExcludes();
-  excludeMode=false;const em=document.getElementById('excludeMode');if(em)em.checked=false;
+  excludeMode=false;localStorage.setItem(KEY_EXCLUDE_MODE,'0');const em=document.getElementById('excludeMode');if(em)em.checked=false;
   onlyFavorites=false;const of=document.getElementById('onlyFavChk');if(of)of.checked=false;
   const ts=document.getElementById('topSearch');if(ts)ts.value='';
   renderLibrary();
@@ -1447,7 +1461,13 @@ document.getElementById('skipWatchedChk').checked=skipWatched;
 document.getElementById('skipSkippedChk').checked=skipSkipped;
 document.getElementById('skipWatchedChk').addEventListener('change',e=>{skipWatched=e.target.checked;localStorage.setItem(KEY_SKIP_WATCHED,skipWatched?'1':'0');updateCount()});
 document.getElementById('skipSkippedChk').addEventListener('change',e=>{skipSkipped=e.target.checked;localStorage.setItem(KEY_SKIP_SKIPPED,skipSkipped?'1':'0');updateCount()});
-document.getElementById('excludeMode').addEventListener('change',e=>{excludeMode=e.target.checked});
+const excludeModeChk=document.getElementById('excludeMode');
+if(excludeModeChk)excludeModeChk.checked=excludeMode;
+excludeModeChk.addEventListener('change',e=>{
+  excludeMode=e.target.checked;
+  localStorage.setItem(KEY_EXCLUDE_MODE,excludeMode?'1':'0');
+  renderTagChips();
+});
 document.querySelectorAll('.exclude-chip').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.exq;if(excludedQuick.has(k))excludedQuick.delete(k);else excludedQuick.add(k);saveExcludes();renderTagChips();renderLibrary()}));
 document.getElementById('topSearch').addEventListener('input',e=>{
   loadTitles();
