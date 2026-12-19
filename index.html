@@ -206,7 +206,6 @@ button,a,input,select{touch-action:manipulation}
     <button id="importBtn" title="从 JSON 导入片库">导入片库</button>
     <button id="backupBtn" title="导出收藏、已看、暂不抽等全部数据">备份全部</button>
     <button id="restoreBtn" title="从备份文件恢复全部数据">恢复备份</button>
-    <button id="updateDataBtn" title="检查并加载服务器上的最新片库数据">🔄 更新数据</button>
     <input type="file" id="importFile" accept="application/json" hidden>
     <input type="file" id="restoreFile" accept="application/json" hidden>
   </div>
@@ -288,7 +287,7 @@ button,a,input,select{touch-action:manipulation}
     <div id="libraryList"></div>
     <div class="df-title"><h3>⭐ 收藏清单</h3><span id="favCount" style="color:var(--muted);font-size:.72rem"></span></div>
     <div class="df-list" id="favList"></div>
-    <div class="library-footer">数据保存在当前浏览器 · 请定期导出备份<span id="dataUpdatedAt"></span></div>
+    <div class="library-footer">数据保存在当前浏览器 · 请定期导出备份</div>
   </div>
 
   <div id="actorPage" class="page">
@@ -526,7 +525,6 @@ async function undoLast(){
 }
 let TOTAL_HINT=0; // 由 data-meta.json 提供；后台加载 JAVDB 数据期间先用它显示总数
 let TAG_DICT=[],COLL_DICT=[];
-let DATA_UPDATED_AT='',DATA_META_SIG='';
 let _titlesMap=null,_titlesLoading=false,_titlesLoaded=false;
 function rankOfScore(sc){if(sc>=2000)return 'S';if(sc>=1500)return 'A';if(sc>=1000)return 'B';return 'C'}
 function hydrateItem(it){
@@ -546,30 +544,6 @@ function displayTotal(){if(_libReady||_deferredFailed)return LIBRARY.length;retu
 function fetchDataFile(f){
   return fetch(f,{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]);
 }
-function updateDataUpdatedLabel(){
-  const el=document.getElementById('dataUpdatedAt');if(!el)return;
-  if(!DATA_UPDATED_AT){el.textContent='';return}
-  const d=new Date(DATA_UPDATED_AT);if(isNaN(d.getTime())){el.textContent='';return}
-  const p=n=>String(n).padStart(2,'0');
-  el.textContent=` · 数据更新于 ${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-async function checkDataUpdate(){
-  const btn=document.getElementById('updateDataBtn');
-  const label=btn?btn.textContent:'';
-  if(btn){btn.disabled=true;btn.textContent='检查中…'}
-  try{
-    const res=await fetch('./data-meta.json?t='+Date.now(),{cache:'no-store'});
-    if(!res.ok)throw new Error('HTTP '+res.status);
-    const latest=await res.json();
-    const latestSig=JSON.stringify({total:latest.total,files:latest.files||{}});
-    const changed=latest.updatedAt&&DATA_UPDATED_AT?latest.updatedAt!==DATA_UPDATED_AT:latestSig!==DATA_META_SIG;
-    if(!changed){alert('已是最新数据');return}
-    if(confirm(`发现新数据（共 ${latest.total??'?'} 部），是否刷新页面加载？`)){
-      const url=new URL(location.href);url.searchParams.set('v',Date.now());location.href=url.toString();
-    }
-  }catch(err){alert('检查更新失败：'+err.message)}
-  finally{if(btn){btn.disabled=false;btn.textContent=label}}
-}
 function rebuildLibrary(){
   const base=BASE_CORE.concat(BASE_DEFERRED);
   const merged=mergeByCode(base.length?base:FALLBACK_DATA,getCustom());
@@ -588,9 +562,6 @@ async function initLibrary(){
       else if(meta.files)TOTAL_HINT=Object.values(meta.files).reduce((a,b)=>a+(Number(b)||0),0);
       if(Array.isArray(meta.tags))TAG_DICT=meta.tags;
       if(Array.isArray(meta.collections))COLL_DICT=meta.collections;
-      DATA_UPDATED_AT=typeof meta.updatedAt==='string'?meta.updatedAt:'';
-      DATA_META_SIG=JSON.stringify({total:meta.total,files:meta.files||{}});
-      updateDataUpdatedLabel();
     }
     if(!TAG_DICT.length){const retry=await fetchDataFile('./data-meta.json').catch(()=>({}));if(retry&&Array.isArray(retry.tags))TAG_DICT=retry.tags;if(retry&&Array.isArray(retry.collections))COLL_DICT=retry.collections;}
     BASE_CORE=[];
@@ -1403,7 +1374,6 @@ document.getElementById('backupBtn').onclick=()=>{
   a.download=`my-picker-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 document.getElementById('restoreBtn').onclick=()=>document.getElementById('restoreFile').click();
-document.getElementById('updateDataBtn').addEventListener('click',checkDataUpdate);
 document.getElementById('restoreFile').onchange=async e=>{
   const file=e.target.files[0];if(!file)return;
   try{
