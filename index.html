@@ -134,7 +134,11 @@ h1{text-align:center;font-size:1.4rem;margin-bottom:4px;background:linear-gradie
 .filter-hint{font-size:.72rem;color:var(--muted);margin-top:8px;line-height:1.5}
 .tag-title{font-size:.72rem;color:var(--muted);margin:10px 0 6px}
 .tag-group{margin-bottom:8px}
-.tag-group-title{font-size:.68rem;color:var(--muted);margin-bottom:5px}
+.tag-group-title{font-size:.7rem;color:var(--muted);margin-bottom:5px;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;list-style:none;min-height:32px;padding:2px 0}
+.tag-group-title::-webkit-details-marker{display:none}
+.tag-group-title::before{content:'▸';font-size:.8em;color:var(--muted);transition:transform .15s}
+.tag-group[open]>.tag-group-title::before{transform:rotate(90deg)}
+.tag-group-count{margin-left:auto;color:var(--accent);font-size:.66rem;white-space:nowrap}
 .tag-chips{display:flex;flex-wrap:wrap;gap:6px}
 .tag-chip{padding:5px 10px;border-radius:14px;border:1px solid #3a3a4a;background:#1e1e28;color:#cfcfdc;font-size:.74rem;cursor:pointer;line-height:1.2;white-space:nowrap}
 .tag-chip .n{color:#7b7b95;font-size:.66rem;margin-left:4px}
@@ -266,12 +270,12 @@ button,a,input,select{touch-action:manipulation}
         <input id="filterClothing" aria-label="按服装或分类筛选" placeholder="按服装/分类筛选">
       </div>
       <div class="tag-title exclude-title"><span>按题材标签筛选（点击切换包含）</span><label><input type="checkbox" id="excludeMode">点标签=排除</label></div>
-      <div class="tag-group"><div class="tag-group-title">快速排除</div><div class="tag-chips" id="quickExcludes">
+      <details class="tag-group" id="quickExcludeGroup"><summary class="tag-group-title"><span>快速排除</span><span class="tag-group-count" id="quickExcludeCount"></span></summary><div class="tag-chips" id="quickExcludes">
         <button type="button" class="tag-chip exclude-chip" data-exq="bigbreast">排除巨乳/大杯</button>
         <button type="button" class="tag-chip exclude-chip" data-exq="unverified">排除待核实</button>
         <button type="button" class="tag-chip exclude-chip" data-exq="collection">排除合集</button>
         <button type="button" class="tag-chip exclude-chip" data-exq="mature">排除人妻</button>
-      </div></div>
+      </div></details>
       <div class="tag-selected" id="jrSelectedTags"></div>
       <div id="jrTagGroups"></div>
       <div class="filter-actions"><button id="clearFilters">清空筛选条件</button></div>
@@ -973,6 +977,7 @@ function itemTagList(it){
 }
 let selectedTags=new Set();
 let selectedCollections=new Set();
+const openTagGroups=new Set();
 function collectionsOf(it){
   if(Array.isArray(it.collections)&&it.collections.length)return it.collections;
   if(it.collection)return [it.collection];
@@ -1022,6 +1027,16 @@ function computeTagCountsChunked(cb){
   };
   scheduleIdle(step);
 }
+function makeTagGroup(key,label,countText){
+  const group=document.createElement('details');group.className='tag-group';group.dataset.tagGroup=key;
+  if(openTagGroups.has(key))group.open=true;
+  const title=document.createElement('summary');title.className='tag-group-title';
+  const labelEl=document.createElement('span');labelEl.textContent=label;title.appendChild(labelEl);
+  if(countText){const count=document.createElement('span');count.className='tag-group-count';count.textContent=countText;title.appendChild(count)}
+  group.appendChild(title);
+  group.addEventListener('toggle',()=>{if(group.open)openTagGroups.add(key);else openTagGroups.delete(key)});
+  return group;
+}
 function renderTagChips(){
   if(_tagCountsCache===null){computeTagCountsChunked(renderTagChips);return}
   const counts=_tagCountsCache;
@@ -1033,8 +1048,7 @@ function renderTagChips(){
   const cols=collectionList();
   if(cols.length){
     const colCount={};LIBRARY.forEach(it=>collectionsOf(it).forEach(c=>{colCount[c]=(colCount[c]||0)+1}));
-    const group=document.createElement('div');group.className='tag-group';
-    const title=document.createElement('div');title.className='tag-group-title';title.textContent='合集';group.appendChild(title);
+    const group=makeTagGroup('collections','合集',selectedCollections.size?`已选 ${selectedCollections.size}`:'');
     const chips=document.createElement('div');chips.className='tag-chips';
     cols.forEach(c=>{
       const b=document.createElement('button');b.type='button';b.className='tag-chip'+(selectedCollections.has(c)?' on':'');b.dataset.collection=c;
@@ -1047,8 +1061,10 @@ function renderTagChips(){
   TAG_DIMS.forEach(d=>{
     const shown=JR_TAGS[d].tags.filter(t=>(counts[t]||0)>0);
     if(!shown.length)return; // 没有片的标签直接不显示
-    const group=document.createElement('div');group.className='tag-group';
-    const title=document.createElement('div');title.className='tag-group-title';title.textContent=JR_TAGS[d].label;group.appendChild(title);
+    const selCount=shown.filter(t=>selectedTags.has(t)).length;
+    const exCount=shown.filter(t=>excludedTags.has(t)).length;
+    const countText=[selCount?`已选 ${selCount}`:'',exCount?`已排 ${exCount}`:''].filter(Boolean).join(' · ');
+    const group=makeTagGroup(d,JR_TAGS[d].label,countText);
     const chips=document.createElement('div');chips.className='tag-chips';
     shown.forEach(t=>{
       const b=document.createElement('button');b.type='button';b.className='tag-chip'+(selectedTags.has(t)?' on':'')+(excludedTags.has(t)?' excluded':'');
@@ -1061,6 +1077,7 @@ function renderTagChips(){
     group.appendChild(chips);box.appendChild(group);
   });
   if(typeof document!=='undefined')document.querySelectorAll('.exclude-chip').forEach(b=>b.classList.toggle('on',excludedQuick.has(b.dataset.exq)));
+  const qc=document.getElementById('quickExcludeCount');if(qc)qc.textContent=excludedQuick.size?`已排 ${excludedQuick.size}`:'';
   const sel=document.getElementById('jrSelectedTags');
   if(sel){sel.replaceChildren();
     selectedCollections.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='tag-chip on';b.textContent='合集:'+c+' ×';b.onclick=()=>{selectedCollections.delete(c);renderTagChips();renderLibrary()};sel.appendChild(b)});
