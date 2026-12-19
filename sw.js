@@ -1,4 +1,4 @@
-const CACHE = 'av-picker-v20';
+const CACHE = 'av-picker-v21';
 const COVER_CACHE = 'av-covers-v1';
 const ASSETS = [
   './index.html', './manifest.json',
@@ -55,7 +55,7 @@ self.addEventListener('fetch', (e) => {
 
   // 本站资源网络优先，离线回退缓存
   e.respondWith(
-    fetch(req)
+    fetch(req, req.mode === 'navigate' ? { cache: 'no-cache' } : undefined)
       .then((r) => {
         if (r && r.ok) {
           const copy = r.clone();
