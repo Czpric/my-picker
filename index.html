@@ -334,7 +334,7 @@ async function undoLast(){
 }
 async function initLibrary(){
   let base=[];
-  const dataFiles=['./data.json','./data-javranking.json','./data-javdb.json'];
+  const dataFiles=['./data.json','./data-javranking.json','./data-javdb.json','./data-jable.json'];
   try{
     const results=await Promise.all(dataFiles.map(f=>fetch(f,{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[])));
     results.forEach(json=>{if(Array.isArray(json))base=base.concat(json)});
@@ -650,10 +650,11 @@ function collectionsOf(it){
 function collectionSortKey(c){
   if(c==='精选集')return [0,0];
   if(c==='JavRanking前250')return [1,0];
+  if(c==='Jable中文字幕最多观看')return [2,0];
   const m=c.match(/^(\d{4})年JAVDB TOP250$/);
-  if(m)return [2,-Number(m[1])];
-  if(c==='JAVDB总榜')return [3,0];
-  return [4,0];
+  if(m)return [3,-Number(m[1])];
+  if(c==='JAVDB总榜')return [4,0];
+  return [5,0];
 }
 function collectionList(){
   const set=new Set();LIBRARY.forEach(it=>collectionsOf(it).forEach(c=>set.add(c)));
