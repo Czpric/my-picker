@@ -242,7 +242,7 @@ button,a,input,select{touch-action:manipulation}
       </div>
     </div>
     <div class="history"><div class="history-title"><h3>最近抽取</h3><button class="h-clear" id="clearHistoryBtn">清空历史</button></div><div class="history-list" id="historyList"></div></div>
-    <div class="watch" id="watchSection"><div class="watch-title"><h3>观看数据</h3><button class="reset-btn" id="resetWatchBtn" title="清空观看次数统计">重置统计</button></div><div class="watch-grid" id="watchStats"></div></div>
+    <div class="watch" id="watchSection"><div class="watch-title"><h3>观看数据</h3><button class="reset-btn" id="resetWatchBtn" title="清空已看记录和观看统计">重置统计</button></div><div class="watch-grid" id="watchStats"></div></div>
   </div>
 
   <div id="libraryPage" class="page">
@@ -1441,7 +1441,20 @@ document.getElementById('topSearch').addEventListener('input',e=>{
 });
 document.getElementById('librarySearch').addEventListener('input',()=>{loadTitles();const ts=document.getElementById('topSearch');if(ts)ts.value=document.getElementById('librarySearch').value});
 document.getElementById('againBtn').addEventListener('click',draw);
-document.getElementById('resetWatchBtn').addEventListener('click',()=>{if(!confirm('确定清空全部观看统计？'))return;watchStats={};localStorage.setItem(KEY_WATCH,'{}');ensureDrawStats();drawStats.watchByMonth={};saveDrawStats();history.forEach(h=>{h.watched=false});localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory();renderWatchStats()});
+function resetWatchStats(){
+  if(!confirm('确定清空全部已看记录和观看统计？'))return;
+  watchStats={};
+  localStorage.setItem(KEY_WATCH,'{}');
+  ensureDrawStats();
+  drawStats.watchByMonth={};
+  saveDrawStats();
+  history.forEach(h=>{if(h)h.watched=false});
+  localStorage.setItem(KEY_HISTORY,JSON.stringify(history));
+  renderHistory();renderWatchStats();updateCount();renderLibrary();
+  if(currentShown)renderResultMarks(currentShown);
+  renderActorPageIfOpen();
+}
+document.getElementById('resetWatchBtn').addEventListener('click',resetWatchStats);
 document.getElementById('clearHistoryBtn').addEventListener('click',()=>{if(!confirm('确定清空全部抽取历史？'))return;history=[];localStorage.setItem(KEY_HISTORY,JSON.stringify(history));renderHistory()});
 // PWA 安装
 let deferredPrompt=null;
