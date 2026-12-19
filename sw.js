@@ -1,4 +1,4 @@
-const CACHE = 'av-picker-v13';
+const CACHE = 'av-picker-v14';
 const COVER_CACHE = 'av-covers-v1';
 const ASSETS = [
   './index.html', './manifest.json',
